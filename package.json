@@ -2,6 +2,7 @@
   "name": "weather",
   "version": "0.0.0",
   "private": true,
+  "packageManager": "pnpm@11.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 4173",
@@ -52,7 +53,7 @@
     "typescript-eslint": "^8.57.0",
     "unplugin-auto-import": "^21.0.0",
     "unplugin-vue-components": "^31.0.0",
-    "vite": "beta",
+    "vite": "7.3.1",
     "vite-plugin-vue-devtools": "^8.0.6",
     "vitest": "^4.1.0",
     "vue-tsc": "^3.2.5"

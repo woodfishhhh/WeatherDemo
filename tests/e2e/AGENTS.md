@@ -22,7 +22,7 @@ tests/e2e/
 | Settings flow | `settings.spec.ts` | persisted settings behavior |
 
 ## CONVENTIONS
-- Playwright uses `http://127.0.0.1:4173` and starts the app with `npm run dev`.
+- Playwright uses `http://127.0.0.1:4173` and starts the app with `pnpm dev`.
 - Specs should stay user-journey oriented: navigation, visible state, and browser-observable behavior.
 - Failures keep traces via `retain-on-failure`; prefer assertions that help trace real UI regressions.
 - Keep browser tests here even when related unit tests live under `src/`.

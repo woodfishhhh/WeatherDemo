@@ -61,16 +61,16 @@ weather/
 
 ## COMMANDS
 ```bash
-npm install
-npm run dev         # Vite on :4173
-npm run type-check  # vue-tsc --build
-npm run build       # type-check + vite build
-npm run test:unit   # vitest run
-npm run test:e2e    # playwright test
-npm run preview
+pnpm install
+pnpm dev         # Vite on :4173
+pnpm type-check  # vue-tsc --build
+pnpm build       # type-check + vite build
+pnpm test:unit   # vitest run
+pnpm test:e2e    # playwright test
+pnpm preview
 ```
 
 ## NOTES
-- `npm run build` is the main pre-PR verification gate.
+- `pnpm build` is the main pre-PR verification gate.
 - Firebase hosting and Netlify both publish from `dist/`.
 - Supported Node version: `^20.19.0 || >=22.12.0`.

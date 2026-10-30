@@ -26,46 +26,46 @@ See [Vite Configuration Reference](https://vite.dev/config/).
 ## Project Setup
 
 ```sh
-npm install
+pnpm install
 ```
 
 ### Compile and Hot-Reload for Development
 
 ```sh
-npm run dev
+pnpm dev
 ```
 
 ### Type-Check, Compile and Minify for Production
 
 ```sh
-npm run build
+pnpm build
 ```
 
 ### Verification
 
 ```sh
-npm run lint
-npm run test:unit
-npm run test:coverage
-npm run build
+pnpm lint
+pnpm test:unit
+pnpm test:coverage
+pnpm build
 ```
 
-`npm run test:coverage` generates text output plus an HTML report under `coverage/`. The current coverage setup is a report-only MVP for local verification and refactor safety.
+`pnpm test:coverage` generates text output plus an HTML report under `coverage/`. The current coverage setup is a report-only MVP for local verification and refactor safety.
 
 ### Browser E2E
 
 ```sh
-npm run test:e2e
+pnpm test:e2e
 ```
 
-The first CI slice does not run Playwright yet. Keep `npm run test:e2e` as a local or pre-merge verification step when route or UI behavior changes.
+The first CI slice does not run Playwright yet. Keep `pnpm test:e2e` as a local or pre-merge verification step when route or UI behavior changes.
 
 ## Firebase Deployment
 
 ```sh
-npm install -g firebase-tools
+pnpm install -g firebase-tools
 firebase login
-npm run build
+pnpm build
 firebase deploy
 ```
 
