@@ -12,12 +12,19 @@ import {
 import {
   decodeCitiesQuery,
   encodeCitiesQuery,
+  MAX_CITIES_QUERY_LENGTH,
+  MAX_CITY_TOKEN_LENGTH,
 } from "@/features/workspace/utils/shareableWorkspaceUrl";
 import {
   __resetQWeatherRequestCache,
+  getAirQuality,
   getCurrentWeather,
   QWeatherAdapterError,
 } from "@/features/weather/services/qweather";
+import {
+  getOrCreateClientId,
+  writeLocalSavedCities,
+} from "@/features/locations/services/persistence";
 import {
   normalizeAirQuality,
   normalizeCurrent,
@@ -83,11 +90,22 @@ describe("weather domain property-based tests", () => {
         const once = decodeCitiesQuery(raw);
         expect(once.length).toBeLessThanOrEqual(4);
         expect(new Set(once).size).toBe(once.length);
+        for (const token of once) {
+          expect(token.length).toBeLessThanOrEqual(MAX_CITY_TOKEN_LENGTH);
+        }
         const reencoded = encodeCitiesQuery(once);
         expect(decodeCitiesQuery(reencoded)).toEqual(once);
       }),
       { numRuns: 300 }
     );
+
+    // Rejects oversized 10,000-char query strings and oversized single tokens
+    expect(decodeCitiesQuery("A".repeat(10_000))).toEqual([]);
+    expect(decodeCitiesQuery("A".repeat(MAX_CITIES_QUERY_LENGTH + 1))).toEqual([]);
+    expect(decodeCitiesQuery("B".repeat(MAX_CITY_TOKEN_LENGTH + 1))).toEqual([]);
+    expect(decodeCitiesQuery(`${"B".repeat(MAX_CITY_TOKEN_LENGTH + 5)},101010100`)).toEqual([
+      "101010100",
+    ]);
   });
 
   it("property: mappers & intelligence safely tolerate arbitrary extreme or malformed payloads", () => {
@@ -332,5 +350,88 @@ describe("weather domain property-based tests", () => {
     await new Promise((r) => setTimeout(r, 80));
     const afterRevalidate = await freshMod.getCurrentWeather(loc);
     expect(afterRevalidate?.temperature).toBe("26");
+  });
+
+  it("evicts expired disk SWR keys on read and tolerates sessionStorage quota errors on 401 AQI", async () => {
+    const loc: LocationRecord = {
+      id: "101010100",
+      name: "北京",
+      province: "北京市",
+      latitude: "39.90499",
+      longitude: "116.40529",
+    };
+
+    const expiredKey = "wthr_swr_v1:current:101010100";
+    window.localStorage.setItem(
+      expiredKey,
+      JSON.stringify({ value: { temperature: "10" }, freshUntil: 1, staleUntil: 2 })
+    );
+    server.use(
+      http.get("https://mock-api.qweather.test/v7/weather/now", () =>
+        HttpResponse.json({ code: "500" }, { status: 500 })
+      )
+    );
+    await expect(getCurrentWeather(loc)).rejects.toBeInstanceOf(QWeatherAdapterError);
+    expect(window.localStorage.getItem(expiredKey)).toBeNull();
+
+    // 401 AQI + QuotaExceededError on sessionStorage still degrades gracefully
+    server.use(
+      http.get("https://mock-api.qweather.test/v7/air/now", () =>
+        HttpResponse.json({ error: { title: "Forbidden" } }, { status: 401 })
+      )
+    );
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    const aqi = await getAirQuality(loc);
+    expect(aqi.status).toBe("unavailable");
+  });
+
+  it("strips XML 1.0 illegal control characters in Swiss postcard and tolerates malformed cookies/quota", () => {
+    const bundle: CityWeatherBundle = {
+      location: {
+        id: "101010100",
+        name: "Beij\u0000ing\u0007\u001bCity",
+        province: "Prov\u000b\u000cName",
+        latitude: "39.9042",
+        longitude: "116.4074",
+      },
+      current: {
+        observationTime: "2026-03-14T12:00+08:00",
+        temperature: "20",
+        feelsLike: "19",
+        text: "晴",
+        textBilingual: { en: "Sunny", zh: "晴" },
+        icon: "100",
+        humidity: "40",
+        windDirection: "北风",
+        windScale: "3",
+        windSpeed: "12",
+        pressure: "1015",
+        visibility: "20",
+      },
+      hourly: [],
+      daily: [],
+      airQuality: { status: "unavailable", data: null, reason: "" },
+    };
+    const svg = buildSwissPostcardSvg(bundle, "celsius");
+    expect(svg).toContain("BeijingCity");
+    expect(svg).toContain("ProvName");
+    expect(svg.includes("\u0000")).toBe(false);
+    expect(svg.includes("\u0007")).toBe(false);
+    expect(svg.includes("\u001b")).toBe(false);
+
+    // Malformed percent-encoded cookie & localStorage quota never throw
+    document.cookie = "weather_client_id=%E0%A4%A; path=/";
+    expect(() => getOrCreateClientId()).not.toThrow();
+
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    expect(() =>
+      writeLocalSavedCities([
+        { id: "1", province: "北京市", city: "北京", locationId: "101010100" },
+      ])
+    ).not.toThrow();
   });
 });

@@ -6,8 +6,23 @@ import {
   parseClockMinutes,
 } from "@/features/weather/utils/weatherIntelligence";
 
+const stripInvalidXmlChars = (raw: string): string => {
+  let out = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    const valid =
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0d ||
+      (code >= 0x20 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd);
+    if (valid) out += raw[i];
+  }
+  return out;
+};
+
 const escapeXml = (raw: string): string =>
-  raw
+  stripInvalidXmlChars(raw)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

@@ -77,4 +77,33 @@ describe("firebase lazy bootstrap", () => {
     expect(initializeAppMock).not.toHaveBeenCalled();
     expect(getFirestoreMock).not.toHaveBeenCalled();
   });
+
+  it("clears cached initialization promise on failure so subsequent retries can succeed", async () => {
+    vi.doMock("@/config/env", () => ({
+      appEnv: {
+        firebase: {
+          apiKey: "real-api-key",
+          authDomain: "real.firebaseapp.com",
+          projectId: "real-project",
+          storageBucket: "real.appspot.com",
+          messagingSenderId: "123456",
+          appId: "1:123456:web:abc",
+          measurementId: undefined,
+        },
+      },
+      hasFirebaseConfig: () => true,
+      isPlaceholderFirebaseValue: () => false,
+    }));
+
+    initializeAppMock
+      .mockImplementationOnce(() => {
+        throw new Error("transient init failure");
+      })
+      .mockImplementationOnce(() => ({ name: "recovered-app" }));
+
+    const firebaseModule = await import("@/firebase");
+    await expect(firebaseModule.getFirestoreDb()).rejects.toThrow("transient init failure");
+    await expect(firebaseModule.getFirestoreDb()).resolves.toEqual({ name: "firestore" });
+    expect(initializeAppMock).toHaveBeenCalledTimes(2);
+  });
 });

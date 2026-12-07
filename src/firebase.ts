@@ -37,9 +37,12 @@ let analyticsPromise: Promise<Analytics | null> | null = null;
 export const getFirebaseApp = (): Promise<FirebaseApp | null> => {
   if (!hasFirebaseConfig()) return Promise.resolve(null);
   if (!appPromise) {
-    appPromise = import("firebase/app").then(({ initializeApp }) =>
-      initializeApp(getFirebaseConfig())
-    );
+    appPromise = import("firebase/app")
+      .then(({ initializeApp }) => initializeApp(getFirebaseConfig()))
+      .catch((error) => {
+        appPromise = null;
+        throw error;
+      });
   }
   return appPromise;
 };
@@ -47,9 +50,12 @@ export const getFirebaseApp = (): Promise<FirebaseApp | null> => {
 export const getFirestoreDb = (): Promise<Firestore | null> => {
   if (!hasFirebaseConfig()) return Promise.resolve(null);
   if (!dbPromise) {
-    dbPromise = Promise.all([getFirebaseApp(), import("firebase/firestore")]).then(
-      ([app, { getFirestore }]) => (app ? getFirestore(app) : null)
-    );
+    dbPromise = Promise.all([getFirebaseApp(), import("firebase/firestore")])
+      .then(([app, { getFirestore }]) => (app ? getFirestore(app) : null))
+      .catch((error) => {
+        dbPromise = null;
+        throw error;
+      });
   }
   return dbPromise;
 };
@@ -57,12 +63,15 @@ export const getFirestoreDb = (): Promise<Firestore | null> => {
 export const getFirebaseAnalytics = (): Promise<Analytics | null> => {
   if (!hasFirebaseConfig()) return Promise.resolve(null);
   if (!analyticsPromise) {
-    analyticsPromise = Promise.all([getFirebaseApp(), import("firebase/analytics")]).then(
-      async ([app, { getAnalytics, isSupported }]) => {
+    analyticsPromise = Promise.all([getFirebaseApp(), import("firebase/analytics")])
+      .then(async ([app, { getAnalytics, isSupported }]) => {
         if (!app || !(await isSupported())) return null;
         return getAnalytics(app);
-      }
-    );
+      })
+      .catch((error) => {
+        analyticsPromise = null;
+        throw error;
+      });
   }
   return analyticsPromise;
 };

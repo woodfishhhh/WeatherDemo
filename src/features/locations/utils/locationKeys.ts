@@ -12,9 +12,15 @@ type LocationIdentity = Pick<
 
 const norm = (v?: string): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim() : undefined;
+const normCoordPart = (v?: string): string | undefined => {
+  const s = norm(v);
+  if (!s || s.includes(",")) return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? s : undefined;
+};
 const normCoords = (lat?: string, lon?: string): string | undefined => {
-  const a = norm(lat);
-  const b = norm(lon);
+  const a = normCoordPart(lat);
+  const b = normCoordPart(lon);
   return a && b ? `${a},${b}` : undefined;
 };
 const pickLexMin = (a?: string, b?: string): string | undefined => {
@@ -46,11 +52,18 @@ const pickAtomicCoords = (
   a: Pick<SavedCity, "latitude" | "longitude">,
   b: Pick<SavedCity, "latitude" | "longitude">
 ) => {
-  const ca = normCoords(a.latitude, a.longitude);
-  const cb = normCoords(b.latitude, b.longitude);
-  const pickA = ca && (!cb || ca <= cb);
-  if (pickA) return { latitude: norm(a.latitude), longitude: norm(a.longitude) };
-  if (cb) return { latitude: norm(b.latitude), longitude: norm(b.longitude) };
+  const la = normCoordPart(a.latitude);
+  const loa = normCoordPart(a.longitude);
+  const lb = normCoordPart(b.latitude);
+  const lob = normCoordPart(b.longitude);
+  const hasA = Boolean(la && loa);
+  const hasB = Boolean(lb && lob);
+  if (hasA && hasB) {
+    const pickA = la! < lb! || (la === lb && loa! <= lob!);
+    return pickA ? { latitude: la, longitude: loa } : { latitude: lb, longitude: lob };
+  }
+  if (hasA) return { latitude: la, longitude: loa };
+  if (hasB) return { latitude: lb, longitude: lob };
   return { latitude: undefined, longitude: undefined };
 };
 
@@ -143,7 +156,11 @@ const buildAliasUnionFind = (cities: SavedCity[]): DisjointSet => {
   const uf = new DisjointSet(cities.length);
   const owner = new Map<string, number>();
   cities.forEach((city, i) => {
-    for (const alias of collectSavedCityAliases(city)) {
+    const aliases = collectSavedCityAliases(city);
+    const keys = aliases.length
+      ? aliases
+      : [`fallback:${norm(city.province) ?? ""}::${norm(city.city) ?? ""}`];
+    for (const alias of keys) {
       const prev = owner.get(alias);
       if (prev === undefined) owner.set(alias, i);
       else uf.union(prev, i);

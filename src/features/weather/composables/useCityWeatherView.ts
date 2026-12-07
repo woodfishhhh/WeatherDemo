@@ -57,6 +57,7 @@ export const useCityWeatherView = () => {
   });
   const showPostcardPreview = shallowRef(false);
   const exportNotice = shallowRef("");
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let reqId = 0;
 
   const loadWeather = async () => {
@@ -129,13 +130,28 @@ export const useCityWeatherView = () => {
       : ""
   );
 
+  const setNotice = (message: string) => {
+    exportNotice.value = message;
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      exportNotice.value = "";
+      noticeTimer = null;
+    }, 2500);
+  };
+
   const exportPostcard = async (format: "svg" | "png") => {
     if (!activeCityWeather.value || !postcardSvg.value) return;
-    const slug = activeCityWeather.value.location.name.replace(/\s+/g, "-");
-    if (format === "svg") downloadPostcardSvg(postcardSvg.value, `wthr-postcard-${slug}.svg`);
-    else await downloadPostcardPng(postcardSvg.value, `wthr-postcard-${slug}.png`);
-    exportNotice.value = format === "svg" ? "SVG 已导出" : "PNG 已导出";
-    setTimeout(() => (exportNotice.value = ""), 2000);
+    const rawSlug = activeCityWeather.value.location.name
+      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+      .replace(/^-+|-+$/g, "");
+    const slug = rawSlug || "city";
+    try {
+      if (format === "svg") downloadPostcardSvg(postcardSvg.value, `wthr-postcard-${slug}.svg`);
+      else await downloadPostcardPng(postcardSvg.value, `wthr-postcard-${slug}.png`);
+      setNotice(format === "svg" ? "SVG 已导出" : "PNG 已导出");
+    } catch {
+      setNotice("导出失败，请重试 / Export failed");
+    }
   };
 
   const tz = () => activeCityWeather.value?.location.timezone ?? activeLocation.value?.timezone;

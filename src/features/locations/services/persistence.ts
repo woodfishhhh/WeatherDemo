@@ -36,15 +36,42 @@ export const createPersistenceId = () =>
     ? crypto.randomUUID()
     : `cid_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
+const safeReadStorage = (key: string): string | null => {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+const safeWriteStorage = (key: string, value: string): void => {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+};
+
 export const getOrCreateClientId = (): string => {
   const prefix = `${COOKIE_KEY}=`;
-  const hit = document.cookie
-    .split(";")
-    .map((p) => p.trim())
-    .find((p) => p.startsWith(prefix));
-  if (hit) return decodeURIComponent(hit.slice(prefix.length));
+  try {
+    const hit = document.cookie
+      .split(";")
+      .map((p) => p.trim())
+      .find((p) => p.startsWith(prefix));
+    if (hit) {
+      const decoded = decodeURIComponent(hit.slice(prefix.length)).trim();
+      if (decoded) return decoded;
+    }
+  } catch {
+    // Ignore malformed cookie percent-encoding or blocked cookie access.
+  }
   const id = createPersistenceId();
-  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(id)}; path=/; max-age=63072000; samesite=lax`;
+  try {
+    document.cookie = `${COOKIE_KEY}=${encodeURIComponent(id)}; path=/; max-age=63072000; samesite=lax`;
+  } catch {
+    // Ignore cookie write restrictions.
+  }
   return id;
 };
 
@@ -80,12 +107,12 @@ export const writeLocalSavedCities = (cities: SavedCity[]): SavedCity[] => {
     version: STORAGE_SCHEMA_VERSION,
     cities: normalizeSavedCities(cities),
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(env));
+  safeWriteStorage(STORAGE_KEY, JSON.stringify(env));
   return env.cities;
 };
 
 export const getSavedCitiesSnapshot = (): SavedCity[] => {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = safeReadStorage(STORAGE_KEY);
   if (!raw) return [];
   try {
     const p = JSON.parse(raw) as unknown;
@@ -101,7 +128,7 @@ export const getSavedCitiesSnapshot = (): SavedCity[] => {
       cities: normalizeSavedCities(list),
     };
     if (!isEnv || (p as SavedCitiesEnvelope).version !== STORAGE_SCHEMA_VERSION) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(env));
+      safeWriteStorage(STORAGE_KEY, JSON.stringify(env));
     }
     return env.cities;
   } catch {

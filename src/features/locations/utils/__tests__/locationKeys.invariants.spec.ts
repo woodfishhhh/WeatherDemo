@@ -216,4 +216,16 @@ describe("locationKeys equivalence & deduplication invariants", () => {
       { numRuns: 200 }
     );
   });
+
+  it("handles malformed comma coordinates commutatively and deduplicates direct empty-alias records", () => {
+    const a: SavedCity = { id: "1", province: "P", city: "C", latitude: "1,2", longitude: "3" };
+    const b: SavedCity = { id: "1", province: "P", city: "C", latitude: "1", longitude: "2,3" };
+    expect(mergeSavedCityRecords(a, b)).toEqual(mergeSavedCityRecords(b, a));
+    expect(mergeSavedCityRecords(a, b).latitude).toBeUndefined();
+    expect(mergeSavedCityRecords(a, b).longitude).toBeUndefined();
+
+    const emptyA: SavedCity = { id: "", province: "", city: "" };
+    const emptyB: SavedCity = { id: "", province: "", city: "" };
+    expect(dedupeSavedCities([emptyA, emptyB])).toHaveLength(1);
+  });
 });

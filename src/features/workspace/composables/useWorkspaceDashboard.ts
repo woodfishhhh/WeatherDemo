@@ -35,6 +35,7 @@ import {
   type WorkspaceCompareRecord,
 } from "@/features/workspace/utils/compareInsights";
 import {
+  decodeCitiesQuery,
   encodeCitiesQuery,
   resolveWorkspaceCitiesQuery,
 } from "@/features/workspace/utils/shareableWorkspaceUrl";
@@ -60,10 +61,15 @@ const LOADING_TREND: CompareTrendPanelState = {
   reason: "Loading workspace trend data. / 正在加载工作台趋势数据。",
 };
 
-const shouldUseDefaultCompare = (hasCompare: boolean, hasQuery: boolean) =>
-  !hasCompare &&
-  !hasQuery &&
-  (typeof window === "undefined" || !window.localStorage.getItem(WORKSPACE_STORAGE_KEY));
+const shouldUseDefaultCompare = (hasCompare: boolean, hasQuery: boolean) => {
+  if (hasCompare || hasQuery) return false;
+  if (typeof window === "undefined") return true;
+  try {
+    return !window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+  } catch {
+    return true;
+  }
+};
 
 export const useWorkspaceDashboard = () => {
   const route = useRoute();
@@ -85,6 +91,7 @@ export const useWorkspaceDashboard = () => {
   const trendStates = shallowRef<Record<string, CompareTrendPanelState>>({});
   const hourlyByLocation = shallowRef<Record<string, HourlyForecastPoint[]>>({});
   const sharedUrlCities = shallowRef<SavedCity[]>([]);
+  const pendingSharedIds = shallowRef<string[]>([]);
   const shareCopied = shallowRef(false);
   const shouldBackfillCompare = shallowRef(
     shouldUseDefaultCompare(
@@ -93,6 +100,7 @@ export const useWorkspaceDashboard = () => {
     )
   );
   let trendReqId = 0;
+  let sharedHydrationReqId = 0;
 
   const prefersReducedMotion = computed(() =>
     resolveReducedMotionPreference({
@@ -200,17 +208,50 @@ export const useWorkspaceDashboard = () => {
   const hydrateUnknownSharedCities = async (ids: string[]) => {
     const missing = ids.filter((id) => !cityMap.value.has(id));
     if (!missing.length) return;
-    const resolved = await Promise.all(
-      missing.map((id) =>
-        resolveLocation({ id })
-          .then((loc) => (loc ? toSavedCityRecord(loc) : null))
-          .catch(() => null)
-      )
-    );
-    const valid = resolved.filter((c): c is SavedCity => c !== null);
-    if (!valid.length) return;
-    sharedUrlCities.value = [...sharedUrlCities.value, ...valid];
-    void weatherStore.hydrateSavedCitySummaries([...savedCities.value, ...sharedUrlCities.value]);
+    const reqId = ++sharedHydrationReqId;
+    pendingSharedIds.value = Array.from(new Set([...pendingSharedIds.value, ...missing]));
+    try {
+      const resolved = await Promise.all(
+        missing.map(async (rawId) => {
+          try {
+            const loc = await resolveLocation(
+              /^\d+$/.test(rawId) ? { id: rawId } : { id: rawId, city: rawId }
+            );
+            return loc ? { rawId, city: toSavedCityRecord(loc) } : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (reqId !== sharedHydrationReqId) return;
+      const valid = resolved.filter((x): x is { rawId: string; city: SavedCity } => x !== null);
+      if (valid.length) {
+        const existingIds = new Set(sharedUrlCities.value.map(getSavedCityLocationId));
+        const additions = valid
+          .map((v) => v.city)
+          .filter((c) => !existingIds.has(getSavedCityLocationId(c)));
+        if (additions.length) {
+          sharedUrlCities.value = [...sharedUrlCities.value, ...additions];
+        }
+        const aliasMap = new Map(valid.map((v) => [v.rawId, getSavedCityLocationId(v.city)]));
+        const remapped = compareLocationIds.value.map((id) => aliasMap.get(id) ?? id);
+        if (remapped.some((id, idx) => id !== compareLocationIds.value[idx])) {
+          workspaceStore.syncCompareLocations(remapped);
+        }
+      }
+    } finally {
+      if (reqId === sharedHydrationReqId) {
+        pendingSharedIds.value = [];
+        const combined = [...savedCities.value, ...sharedUrlCities.value];
+        if (combined.length) {
+          workspaceStore.pruneLocationIds(combined.map(getSavedCityLocationId));
+          void weatherStore.hydrateSavedCitySummaries(combined);
+        } else {
+          workspaceStore.pruneLocationIds([]);
+        }
+        void syncRouteQuery();
+      }
+    }
   };
 
   const backfillCompareSelection = async () => {
@@ -276,14 +317,19 @@ export const useWorkspaceDashboard = () => {
       );
       const compareChanged =
         prev !== undefined && nextCompare !== prev[2] && nextCities === prev[1];
+      const explicitCities = decodeCitiesQuery(route.query.cities);
       const queryIds = compareChanged
         ? resolveWorkspaceCitiesQuery({ compare: nextCompare })
         : resolveWorkspaceCitiesQuery(route.query as Record<string, unknown>);
       if (queryIds.length) {
         workspaceStore.syncCompareLocations(queryIds);
         shouldBackfillCompare.value = false;
-        if (typeof route.query.cities === "string" && !savedCities.value.length) {
-          void hydrateUnknownSharedCities(queryIds);
+        if (!compareChanged && explicitCities.length > 0) {
+          const missing = queryIds.filter((id) => !cityMap.value.has(id));
+          if (missing.length > 0) {
+            pendingSharedIds.value = Array.from(new Set([...pendingSharedIds.value, ...missing]));
+            void hydrateUnknownSharedCities(queryIds);
+          }
         }
       } else {
         shouldBackfillCompare.value = shouldUseDefaultCompare(
@@ -300,8 +346,11 @@ export const useWorkspaceDashboard = () => {
     [savedCities, sharedUrlCities],
     ([cities, shared]) => {
       const combined = [...cities, ...shared];
+      const validIds = [...combined.map(getSavedCityLocationId), ...pendingSharedIds.value];
+      if (validIds.length) {
+        workspaceStore.pruneLocationIds(validIds);
+      }
       if (combined.length) {
-        workspaceStore.pruneLocationIds(combined.map(getSavedCityLocationId));
         void weatherStore.hydrateSavedCitySummaries(combined);
       }
       void backfillCompareSelection();

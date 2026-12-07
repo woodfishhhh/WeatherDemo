@@ -50,6 +50,7 @@ type SwrEntry<T> = { value: T; freshUntil: number; staleUntil: number };
 const SWR_PREFIX = "wthr_swr_v1:";
 const AQI_CAP_KEY = "qweather_air_quality_capability";
 const DAY_MS = 86_400_000;
+const MAX_DISK_SWR_ENTRIES = 60;
 const FRESH_MS: Record<SwrDataset, number> = {
   "resolved-location": DAY_MS,
   current: 600_000,
@@ -68,24 +69,92 @@ const locQuery = (loc: Pick<LocationRecord, "id" | "latitude" | "longitude">) =>
   loc.id || `${loc.longitude},${loc.latitude}`;
 const utcDateKey = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
 
+const removeDisk = (key: string) => {
+  if (!hasWin()) return;
+  try {
+    window.localStorage.removeItem(SWR_PREFIX + key);
+  } catch {
+    // Ignore storage removal errors.
+  }
+};
+
+const readSession = (key: string): string | null => {
+  if (!hasWin()) return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeSession = (key: string, value: string) => {
+  if (!hasWin()) return;
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Ignore sessionStorage quota or privacy-mode errors.
+  }
+};
+
+const evictDiskEntries = (now: number, reserve = 0): void => {
+  if (!hasWin()) return;
+  try {
+    const live: Array<{ k: string; staleUntil: number }> = [];
+    for (const k of Object.keys(window.localStorage)) {
+      if (!k.startsWith(SWR_PREFIX)) continue;
+      try {
+        const p = JSON.parse(window.localStorage.getItem(k) ?? "null") as SwrEntry<unknown> | null;
+        if (!p || typeof p.staleUntil !== "number" || p.staleUntil <= now) {
+          window.localStorage.removeItem(k);
+        } else {
+          live.push({ k, staleUntil: p.staleUntil });
+        }
+      } catch {
+        window.localStorage.removeItem(k);
+      }
+    }
+    const maxKeep = Math.max(MAX_DISK_SWR_ENTRIES - reserve, 0);
+    if (live.length > maxKeep) {
+      live.sort((a, b) => a.staleUntil - b.staleUntil);
+      for (const item of live.slice(0, live.length - maxKeep)) {
+        window.localStorage.removeItem(item.k);
+      }
+    }
+  } catch {
+    // Ignore storage enumeration errors.
+  }
+};
+
 const readDisk = <T>(key: string): SwrEntry<T> | null => {
   if (!hasWin()) return null;
   try {
-    const p = JSON.parse(
+    const parsed = JSON.parse(
       window.localStorage.getItem(SWR_PREFIX + key) ?? "null"
     ) as SwrEntry<T> | null;
-    return typeof p?.freshUntil === "number" && typeof p?.staleUntil === "number" ? p : null;
+    return typeof parsed?.freshUntil === "number" && typeof parsed?.staleUntil === "number"
+      ? parsed
+      : null;
   } catch {
+    removeDisk(key);
     return null;
   }
 };
 
 const writeDisk = <T>(key: string, entry: SwrEntry<T>) => {
   if (!hasWin()) return;
+  const serialized = JSON.stringify(entry);
   try {
-    window.localStorage.setItem(SWR_PREFIX + key, JSON.stringify(entry));
+    if (window.localStorage.length >= MAX_DISK_SWR_ENTRIES) {
+      evictDiskEntries(Date.now(), 1);
+    }
+    window.localStorage.setItem(SWR_PREFIX + key, serialized);
   } catch {
-    // Ignore storage quota errors.
+    evictDiskEntries(Date.now(), 1);
+    try {
+      window.localStorage.setItem(SWR_PREFIX + key, serialized);
+    } catch {
+      // Ignore persistent storage quota errors.
+    }
   }
 };
 
@@ -172,6 +241,7 @@ const withSwr = async <T>(
       return entry.value;
     }
     memCache.delete(key);
+    removeDisk(key);
   }
   return fetchFresh();
 };
@@ -181,10 +251,18 @@ export const __resetQWeatherRequestCache = (): void => {
   inflight.clear();
   aqiCap = "unknown";
   if (hasWin()) {
-    window.sessionStorage.removeItem(AQI_CAP_KEY);
-    Object.keys(window.localStorage)
-      .filter((k) => k.startsWith(SWR_PREFIX))
-      .forEach((k) => window.localStorage.removeItem(k));
+    try {
+      window.sessionStorage.removeItem(AQI_CAP_KEY);
+    } catch {
+      // Ignore sessionStorage errors.
+    }
+    try {
+      Object.keys(window.localStorage)
+        .filter((k) => k.startsWith(SWR_PREFIX))
+        .forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      // Ignore localStorage errors.
+    }
   }
 };
 
@@ -285,12 +363,12 @@ export const getDailyForecast = (loc: LocationRecord): Promise<DailyForecastPoin
 
 const setAqiCap = (next: "available" | "unauthorized") => {
   aqiCap = next;
-  if (hasWin()) window.sessionStorage.setItem(AQI_CAP_KEY, next);
+  writeSession(AQI_CAP_KEY, next);
 };
 
 export const getAirQuality = (loc: LocationRecord): Promise<AirQualityState> =>
   withSwr("air-quality", locQuery(loc), async () => {
-    const saved = hasWin() ? window.sessionStorage.getItem(AQI_CAP_KEY) : null;
+    const saved = readSession(AQI_CAP_KEY);
     if (saved === "available" || saved === "unauthorized") aqiCap = saved;
     if (aqiCap === "unauthorized") {
       return {

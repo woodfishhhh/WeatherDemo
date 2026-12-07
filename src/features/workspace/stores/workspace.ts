@@ -58,8 +58,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   };
 
   const persist = () => {
-    if (typeof window !== "undefined")
+    if (typeof window === "undefined") return;
+    try {
       window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(snapshot()));
+    } catch {
+      // Ignore storage quota or privacy-mode errors.
+    }
   };
 
   const hydrate = (): PersistedState => {
@@ -68,7 +72,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       return snapshot();
     }
     hasHydrated.value = true;
-    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    let raw: string | null;
+    try {
+      raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    } catch {
+      apply(emptyState());
+      return snapshot();
+    }
     if (!raw) {
       apply(emptyState());
       return snapshot();

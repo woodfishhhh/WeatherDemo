@@ -36,7 +36,10 @@ const onMove = (e: PointerEvent) => {
   if (!props.interactive || pointCount.value === 0) return;
   const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
   if (rect.width <= 0) return;
-  const ratio = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+  const { width, padding } = props.geometry;
+  const svgX = ((e.clientX - rect.left) / rect.width) * width;
+  const innerWidth = Math.max(width - padding.left - padding.right, 1);
+  const ratio = Math.min(Math.max((svgX - padding.left) / innerWidth, 0), 1);
   emit("hover", pointCount.value === 1 ? 0 : Math.round(ratio * (pointCount.value - 1)));
 };
 </script>

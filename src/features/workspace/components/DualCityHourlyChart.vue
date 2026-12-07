@@ -48,7 +48,7 @@ const geometry = computed(() =>
     labels.value,
     [
       {
-        id: props.primary.locationId,
+        id: `primary-${props.primary.locationId}`,
         label: props.primary.city.city,
         color: "currentColor",
         dashed: false,
@@ -56,14 +56,14 @@ const geometry = computed(() =>
         values: extract(props.primary),
       },
       {
-        id: props.secondary.locationId,
+        id: `secondary-${props.secondary.locationId}`,
         label: props.secondary.city.city,
         color: "currentColor",
         dashed: true,
         values: extract(props.secondary),
       },
     ],
-    { width: 640, height: 220, padding: { top: 18, right: 18, bottom: 28, left: 42 } },
+    { width: 640, height: 220, padding: { top: 18, right: 18, bottom: 28, left: 52 } },
     { formatYTick: (v) => `${Math.round(v)}${unitSuffix.value}` }
   )
 );

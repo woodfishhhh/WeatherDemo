@@ -50,7 +50,7 @@ $$
 
 - **传递闭包等价性**：$\sim_L^*$ 是图连通关系，恒满足自反、对称与传递性。上述反例 $[A, B, C]$ 在任意 $3! = 6$ 种排列下均归入同一连通分量。
 - **单记录合并构成交换幂等半格（Join-Semilattice）**：
-  在 `mergeSavedCityRecords(a, b)` 中，每个独立标量字段（`id`, `locationId`, `adcode`, `timezone`, `country`, `countryCode`）采用以 `undefined` 为底元 $\bot$ 的字典序最小归约 $\min_{\prec}$；复合别名字段 `(province, city)` 与 `(latitude, longitude)` 作为**原子对**整体选取（分别按名称更长优先+字典序、坐标字典序最小）。
+  在 `mergeSavedCityRecords(a, b)` 中，每个独立标量字段（`id`, `locationId`, `adcode`, `timezone`, `country`, `countryCode`）采用以 `undefined` 为底元 $\bot$ 的字典序最小归约 $\min_{\prec}$；复合别名字段 `(province, city)` 与 `(latitude, longitude)` 作为**原子对**整体选取（分别按名称更长优先+字典序、以及先纬度后经度的二元组全序，并拒绝含逗号或非有限数字的畸形坐标以消除分隔符歧义）。对于不含任何显式别名的直接输入记录，并查集使用 `fallback:${province}::${city}` 兜底键确保重复空别名记录仍满足去重幂等。
   对任意全序上的 $\max / \min$ 运算，均有：
   - 交换律：$\text{merge}(a, b) = \text{merge}(b, a)$
   - 结合律：$\text{merge}(\text{merge}(a, b), c) = \text{merge}(a, \text{merge}(b, c))$
@@ -127,11 +127,16 @@ $$
 
 ---
 
-## 4. URL `?cities=` 编解码往返与极端气象载荷容错
+## 4. URL `?cities=` 编解码往返、极端气象载荷与运行时边界加固
 
-1. **URL 编解码往返**（`shareableWorkspaceUrl.ts`）：对任意合法规范 token 列表 $L$（去重、长度 $\le 4$、匹配 `^[A-Za-z0-9_.:-]+$`），满足：
+1. **URL 编解码往返与严格输入上界**（`shareableWorkspaceUrl.ts`）：对任意合法规范 token 列表 $L$（去重、长度 $\le 4$、单 token 匹配 `^[A-Za-z0-9_.:-]{1,64}$`、编码总长 $\le 512$），满足：
    $$\text{decode}(\text{encode}(L)) = L$$
-   对任意含非法字符、畸形 `%` 编码、重复项或超长列表的任意输入 $s$，`decode(s)` 永不抛异常，且满足幂等与上界 $|\text{decode}(s)| \le 4$。
+   对任意超过 512 字符的畸形 query、超过 64 字符的单 token、非法字符、畸形 `%` 编码或重复项，`decode(s)` 永不抛异常且拒绝超界输入，满足幂等与上界 $|\text{decode}(s)| \le 4$。
 2. **极端/残缺气象载荷容错**（`qweather.mappers.ts` & `weatherIntelligence.ts`）：对任意缺失字段、空数组、`NaN`/`Infinity` 或超界数值，归一化器要么返回结构完整无 `undefined`/`NaN` 的对象，要么抛出带精确 `dataset` 与 `code = "invalid-payload"` 的 `QWeatherAdapterError`，永不产生未捕获运行时崩溃。
+3. **存储配额、懒加载与 XML 1.0 健壮性加固（R1 审计闭环）**：
+   - **分享链接与已有收藏共存**（`useWorkspaceDashboard.ts`）：`?cities=` 中未收藏的城市通过 `pendingSharedIds` 保护并临时解析至 `sharedUrlCities`，不覆盖本地收藏夹且不会被 `pruneLocationIds` 或异步 `loadSavedCities()` 竞态清空。
+   - **持久化 SWR 淘汰与 `sessionStorage` 降级**（`qweather.ts`）：过期条目在读路径同步清除磁盘键，写路径按 `MAX_DISK_SWR_ENTRIES = 60` 淘汰过期与最早过期的条目并在 `QuotaExceededError` 时清理重试；`getAirQuality` 的 `sessionStorage` 读写全程 `try/catch` 兜底，401 + 满配额下仍返回 `{ status: "unavailable" }`。
+   - **安全持久化与懒加载重试**（`persistence.ts`、`workspace.ts`、`firebase.ts`）：全部 `localStorage` 与 `document.cookie` / `decodeURIComponent` 均加异常兜底；Firebase 动态加载 Promise 在 reject 时清空缓存指针允许后续重试。
+   - **明信片 XML 1.0 合法性与导出容错**（`swissPostcard.ts`、`useCityWeatherView.ts`）：剥离全部 XML 1.0 非法控制字符（`0x00–0x08`, `0x0B`, `0x0C`, `0x0E–0x1F`, `0xFFFE–0xFFFF`）；PNG/SVG 导出加 `try/catch` 可读错误提示并净化文件名；SVG 悬停坐标按绘图区 `[padding.left, width - padding.right]` 精确映射。
 
-> 对应属性测试：`src/features/weather/utils/__tests__/weatherProperties.spec.ts`
+> 对应属性与回归测试：`src/features/weather/utils/__tests__/weatherProperties.spec.ts`、`src/features/locations/utils/__tests__/locationKeys.invariants.spec.ts`、`src/features/workspace/composables/__tests__/useWorkspaceDashboard.spec.ts`、`tests/e2e/four-pillars-features.spec.ts`

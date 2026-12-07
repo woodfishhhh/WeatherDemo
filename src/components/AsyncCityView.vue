@@ -106,7 +106,7 @@
           </div>
         </div>
         <div
-          class="mt-5 overflow-hidden rounded-2xl border border-brand-primary/15"
+          class="mt-5 overflow-hidden rounded-2xl border border-brand-primary/15 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full"
           v-html="postcardSvg"
         />
       </PlatformPanel>

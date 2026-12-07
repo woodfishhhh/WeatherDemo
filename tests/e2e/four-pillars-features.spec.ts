@@ -22,6 +22,13 @@ const installSharedMocks = async (page: Page) => {
         lat: "31.23037",
         lon: "121.47370",
       },
+      "101280101": {
+        id: "101280101",
+        name: "广州",
+        adm1: "广东省",
+        lat: "23.12908",
+        lon: "113.26436",
+      },
     };
     const item = map[loc] ?? map["101010100"]!;
     await route.fulfill({
@@ -205,6 +212,13 @@ test("city detail renders Swiss grid weather postcard and exports both SVG and P
   await expect(preview).toContainText("06:22");
   await expect(preview).toContainText("18:11");
 
+  // Responsive SVG preview stays within its container bounds without horizontal clipping
+  const previewBox = await preview.boundingBox();
+  const svgBox = await preview.locator("svg").boundingBox();
+  expect(previewBox).not.toBeNull();
+  expect(svgBox).not.toBeNull();
+  expect(svgBox!.width).toBeLessThanOrEqual(previewBox!.width);
+
   const [svgDownload] = await Promise.all([
     page.waitForEvent("download"),
     page.getByTestId("postcard-export-svg").click(),
@@ -216,6 +230,49 @@ test("city detail renders Swiss grid weather postcard and exports both SVG and P
     page.getByTestId("postcard-export-png").click(),
   ]);
   expect(pngDownload.suggestedFilename()).toMatch(/\.png$/);
+
+  expect(consoleErrors).toEqual([]);
+});
+
+test("opening ?cities= with unsaved cities preserves existing saved cities and renders shared comparison", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("pageerror", (err) => consoleErrors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "savedCities",
+      JSON.stringify({
+        version: 2,
+        cities: [
+          {
+            id: "beijing",
+            province: "北京市",
+            city: "北京",
+            locationId: "101010100",
+            latitude: "39.90499",
+            longitude: "116.40529",
+          },
+        ],
+      })
+    );
+  });
+
+  await installSharedMocks(page);
+  await page.goto("/workspace?cities=101020100,101280101", { waitUntil: "domcontentloaded" });
+
+  await expect(page.getByTestId("dual-city-hourly-overlay")).toBeVisible();
+  await expect(page.getByTestId("dual-city-hourly-overlay")).toContainText("上海");
+  await expect(page.getByTestId("dual-city-hourly-overlay")).toContainText("广州");
+  await expect(page).toHaveURL(/cities=101020100,101280101/);
+
+  // Existing saved city list remains intact and is not overwritten by shared URL cities
+  await expect(page.getByTestId("workspace-city-card")).toHaveCount(1);
+  await expect(page.getByTestId("workspace-city-card").first()).toContainText("北京");
 
   expect(consoleErrors).toEqual([]);
 });

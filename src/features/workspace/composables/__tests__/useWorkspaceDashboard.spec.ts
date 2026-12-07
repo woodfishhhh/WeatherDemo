@@ -587,4 +587,47 @@ describe("useWorkspaceDashboard", () => {
       data: [expect.objectContaining({ temperatureMax: "latest-guangzhou" })],
     });
   });
+
+  it("hydrates unsaved shared ?cities= without overwriting existing saved cities or wiping query", async () => {
+    savedCitiesState = [createSavedCity("101010100", "北京")];
+    resolveLocationMock.mockImplementation(async (q: { id?: string; city?: string }) => {
+      if (q.id === "101020100" || q.city === "Shanghai") {
+        return {
+          id: "101020100",
+          name: "上海",
+          province: "上海市",
+          latitude: "31.23037",
+          longitude: "121.47370",
+          timezone: "Asia/Shanghai",
+        };
+      }
+      if (q.id === "101280101" || q.city === "Guangzhou") {
+        return {
+          id: "101280101",
+          name: "广州",
+          province: "广东省",
+          latitude: "23.12908",
+          longitude: "113.26436",
+          timezone: "Asia/Shanghai",
+        };
+      }
+      return null;
+    });
+    setRouteQuery({
+      group: "all",
+      cities: ["101020100", "101280101"],
+    });
+
+    const dashboard = useWorkspaceDashboard();
+    await settleWorkspace();
+    await settleWorkspace();
+
+    expect(dashboard.compareRecords.value.map((r) => r.locationId)).toEqual([
+      "101020100",
+      "101280101",
+    ]);
+    expect(dashboard.compareRecords.value.map((r) => r.city.city)).toEqual(["上海", "广州"]);
+    expect(currentRoute.query.cities).toBe("101020100,101280101");
+    expect(dashboard.visibleCityRecords.value.map((r) => r.locationId)).toEqual(["101010100"]);
+  });
 });
