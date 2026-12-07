@@ -168,9 +168,10 @@ describe("useLocationsStore", () => {
     let resolveLoad: ((value: DeferredLoadResult) => void) | null = null;
 
     loadSavedCitiesWithSyncMock.mockImplementation(
-      () => new Promise<DeferredLoadResult>((resolve) => {
-        resolveLoad = resolve;
-      })
+      () =>
+        new Promise<DeferredLoadResult>((resolve) => {
+          resolveLoad = resolve;
+        })
     );
 
     const store = useLocationsStore();
@@ -200,12 +201,15 @@ describe("useLocationsStore", () => {
   });
 
   it("reflects a saved city immediately while persistence is still in flight", async () => {
-    let resolveSave: ((value: { cities: Array<Record<string, string>>; syncStatus: "ready" }) => void) | null = null;
+    let resolveSave:
+      ((value: { cities: Array<Record<string, string>>; syncStatus: "ready" }) => void) | null =
+      null;
 
     saveSavedCitiesMock.mockImplementation(
-      () => new Promise<{ cities: Array<Record<string, string>>; syncStatus: "ready" }>((resolve) => {
-        resolveSave = resolve;
-      })
+      () =>
+        new Promise<{ cities: Array<Record<string, string>>; syncStatus: "ready" }>((resolve) => {
+          resolveSave = resolve;
+        })
     );
 
     const store = useLocationsStore();
@@ -222,7 +226,12 @@ describe("useLocationsStore", () => {
     expect(store.savedCities).toHaveLength(1);
 
     if (resolveSave) {
-      (resolveSave as (value: { cities: Array<Record<string, string>>; syncStatus: "ready" }) => void)({
+      (
+        resolveSave as (value: {
+          cities: Array<Record<string, string>>;
+          syncStatus: "ready";
+        }) => void
+      )({
         cities: store.savedCities,
         syncStatus: "ready",
       });

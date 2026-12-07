@@ -1,13 +1,13 @@
-import { initializeApp } from "firebase/app";
-import { getAnalytics, isSupported } from "firebase/analytics";
-import { getFirestore } from "firebase/firestore";
+import type { FirebaseApp } from "firebase/app";
+import type { Analytics } from "firebase/analytics";
+import type { Firestore } from "firebase/firestore";
 import {
   appEnv,
   hasFirebaseConfig as hasFirebaseEnvConfig,
   isPlaceholderFirebaseValue,
 } from "@/config/env";
 
-const firebaseConfig = {
+const getFirebaseConfig = () => ({
   apiKey: appEnv.firebase.apiKey,
   authDomain: appEnv.firebase.authDomain,
   projectId: appEnv.firebase.projectId,
@@ -15,27 +15,54 @@ const firebaseConfig = {
   messagingSenderId: appEnv.firebase.messagingSenderId,
   appId: appEnv.firebase.appId,
   measurementId: appEnv.firebase.measurementId,
+});
+
+export const hasFirebaseConfig = (): boolean => {
+  const cfg = getFirebaseConfig();
+  return (
+    hasFirebaseEnvConfig() &&
+    !isPlaceholderFirebaseValue(cfg.apiKey) &&
+    !isPlaceholderFirebaseValue(cfg.authDomain) &&
+    !isPlaceholderFirebaseValue(cfg.projectId) &&
+    !isPlaceholderFirebaseValue(cfg.storageBucket) &&
+    !isPlaceholderFirebaseValue(cfg.messagingSenderId) &&
+    !isPlaceholderFirebaseValue(cfg.appId)
+  );
 };
 
-export const hasFirebaseConfig = (): boolean =>
-  hasFirebaseEnvConfig() &&
-  !isPlaceholderFirebaseValue(firebaseConfig.apiKey) &&
-  !isPlaceholderFirebaseValue(firebaseConfig.authDomain) &&
-  !isPlaceholderFirebaseValue(firebaseConfig.projectId) &&
-  !isPlaceholderFirebaseValue(firebaseConfig.storageBucket) &&
-  !isPlaceholderFirebaseValue(firebaseConfig.messagingSenderId) &&
-  !isPlaceholderFirebaseValue(firebaseConfig.appId);
+let appPromise: Promise<FirebaseApp | null> | null = null;
+let dbPromise: Promise<Firestore | null> | null = null;
+let analyticsPromise: Promise<Analytics | null> | null = null;
 
-export const firebaseApp = hasFirebaseConfig() ? initializeApp(firebaseConfig) : null;
-export const db = firebaseApp ? getFirestore(firebaseApp) : null;
+export const getFirebaseApp = (): Promise<FirebaseApp | null> => {
+  if (!hasFirebaseConfig()) return Promise.resolve(null);
+  if (!appPromise) {
+    appPromise = import("firebase/app").then(({ initializeApp }) =>
+      initializeApp(getFirebaseConfig())
+    );
+  }
+  return appPromise;
+};
 
-// Analytics may be unavailable in some environments, so initialize defensively.
-export const firebaseAnalytics = !firebaseApp
-  ? Promise.resolve(null)
-  : isSupported().then((supported) => {
-      if (!supported) {
-        return null;
+export const getFirestoreDb = (): Promise<Firestore | null> => {
+  if (!hasFirebaseConfig()) return Promise.resolve(null);
+  if (!dbPromise) {
+    dbPromise = Promise.all([getFirebaseApp(), import("firebase/firestore")]).then(
+      ([app, { getFirestore }]) => (app ? getFirestore(app) : null)
+    );
+  }
+  return dbPromise;
+};
+
+export const getFirebaseAnalytics = (): Promise<Analytics | null> => {
+  if (!hasFirebaseConfig()) return Promise.resolve(null);
+  if (!analyticsPromise) {
+    analyticsPromise = Promise.all([getFirebaseApp(), import("firebase/analytics")]).then(
+      async ([app, { getAnalytics, isSupported }]) => {
+        if (!app || !(await isSupported())) return null;
+        return getAnalytics(app);
       }
-
-      return getAnalytics(firebaseApp);
-    });
+    );
+  }
+  return analyticsPromise;
+};

@@ -60,17 +60,17 @@ export const isPlaceholderFirebaseValue = (value: string | undefined): boolean =
 export const hasFirebaseConfig = (): boolean =>
   Boolean(
     appEnv.firebase.apiKey &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.apiKey) &&
-      appEnv.firebase.authDomain &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.authDomain) &&
-      appEnv.firebase.projectId &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.projectId) &&
-      appEnv.firebase.storageBucket &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.storageBucket) &&
-      appEnv.firebase.messagingSenderId &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.messagingSenderId) &&
-      appEnv.firebase.appId &&
-      !isPlaceholderFirebaseValue(appEnv.firebase.appId)
+    !isPlaceholderFirebaseValue(appEnv.firebase.apiKey) &&
+    appEnv.firebase.authDomain &&
+    !isPlaceholderFirebaseValue(appEnv.firebase.authDomain) &&
+    appEnv.firebase.projectId &&
+    !isPlaceholderFirebaseValue(appEnv.firebase.projectId) &&
+    appEnv.firebase.storageBucket &&
+    !isPlaceholderFirebaseValue(appEnv.firebase.storageBucket) &&
+    appEnv.firebase.messagingSenderId &&
+    !isPlaceholderFirebaseValue(appEnv.firebase.messagingSenderId) &&
+    appEnv.firebase.appId &&
+    !isPlaceholderFirebaseValue(appEnv.firebase.appId)
   );
 
 export const hasQWeatherApiKey = (): boolean => Boolean(appEnv.qweather.apiKey);

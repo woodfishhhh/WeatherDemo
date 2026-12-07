@@ -8,40 +8,40 @@ const router = createRouter({
       name: "home",
       component: () => import("../views/HomeView.vue"),
       meta: {
-        title: "Weather Forecast / 天气预报"
-      }
+        title: "Weather Forecast / 天气预报",
+      },
     },
     {
       path: "/weather/:province/:city",
       name: "cityview",
-      component: () => import("../views/CityView.vue")
-      , meta: {
-        title: "City Forecast / 城市天气"
-      }
+      component: () => import("../views/CityView.vue"),
+      meta: {
+        title: "City Forecast / 城市天气",
+      },
     },
     {
       path: "/workspace",
       name: "workspace",
       component: () => import("../views/WorkspaceView.vue"),
       meta: {
-        title: "Workspace / 工作台"
-      }
+        title: "Workspace / 工作台",
+      },
     },
     {
       path: "/settings",
       name: "settings",
       component: () => import("../views/SettingsView.vue"),
       meta: {
-        title: "Settings / 设置"
-      }
+        title: "Settings / 设置",
+      },
     },
     {
       path: "/:pathMatch(.*)*",
       name: "not-found",
       component: () => import("../views/NotFoundView.vue"),
       meta: {
-        title: "Page Missing / 页面未找到"
-      }
+        title: "Page Missing / 页面未找到",
+      },
     },
   ],
 });

@@ -1,9 +1,9 @@
-import { readonly, shallowRef } from 'vue';
+import { readonly, shallowRef } from "vue";
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY = 'weather-theme-mode';
-const theme = shallowRef<ThemeMode>('dark');
+const STORAGE_KEY = "weather-theme-mode";
+const theme = shallowRef<ThemeMode>("dark");
 
 const applyTheme = (nextTheme: ThemeMode) => {
   theme.value = nextTheme;
@@ -13,11 +13,11 @@ const applyTheme = (nextTheme: ThemeMode) => {
 
 const getPreferredTheme = (): ThemeMode => {
   const savedTheme = window.localStorage.getItem(STORAGE_KEY);
-  if (savedTheme === 'light' || savedTheme === 'dark') {
+  if (savedTheme === "light" || savedTheme === "dark") {
     return savedTheme;
   }
 
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 };
 
 export const useTheme = () => {
@@ -26,7 +26,7 @@ export const useTheme = () => {
   };
 
   const toggleTheme = () => {
-    const nextTheme: ThemeMode = theme.value === 'dark' ? 'light' : 'dark';
+    const nextTheme: ThemeMode = theme.value === "dark" ? "light" : "dark";
     applyTheme(nextTheme);
     window.localStorage.setItem(STORAGE_KEY, nextTheme);
     return nextTheme;

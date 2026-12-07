@@ -35,8 +35,8 @@ const {
   hydrateWorkspaceMock: vi.fn(),
   rememberRecentLocationMock: vi.fn(),
   routerPushMock: vi.fn(),
-  formatTemperatureMock: vi.fn((value: string | undefined) => value ? `${value}°C` : "--"),
-  formatWindMock: vi.fn(({ scale }: { scale?: string }) => scale ? `Scale ${scale}` : "--"),
+  formatTemperatureMock: vi.fn((value: string | undefined) => (value ? `${value}°C` : "--")),
+  formatWindMock: vi.fn(({ scale }: { scale?: string }) => (scale ? `Scale ${scale}` : "--")),
 }));
 
 vi.mock("pinia", () => ({
@@ -321,25 +321,33 @@ describe("useHomeLocationSearch", () => {
       },
     ];
 
-    searchByKeywordMock.mockImplementation((keyword: string, options: { signal?: AbortSignal } = {}) =>
-      new Promise((resolve) => {
-        const results = keyword === "bei" ? beihaiResults : beijingResults;
-        const timer = setTimeout(() => {
-          if (options.signal?.aborted) {
-            resolve(searchResultsRef.value);
-            return;
-          }
+    searchByKeywordMock.mockImplementation(
+      (keyword: string, options: { signal?: AbortSignal } = {}) =>
+        new Promise((resolve) => {
+          const results = keyword === "bei" ? beihaiResults : beijingResults;
+          const timer = setTimeout(
+            () => {
+              if (options.signal?.aborted) {
+                resolve(searchResultsRef.value);
+                return;
+              }
 
-          searchResultsRef.value = results;
-          searchStatusRef.value = "ready";
-          resolve(results);
-        }, keyword === "bei" ? 200 : 0);
+              searchResultsRef.value = results;
+              searchStatusRef.value = "ready";
+              resolve(results);
+            },
+            keyword === "bei" ? 200 : 0
+          );
 
-        options.signal?.addEventListener("abort", () => {
-          clearTimeout(timer);
-          resolve(searchResultsRef.value);
-        }, { once: true });
-      })
+          options.signal?.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              resolve(searchResultsRef.value);
+            },
+            { once: true }
+          );
+        })
     );
 
     const { api, wrapper } = mountComposable();

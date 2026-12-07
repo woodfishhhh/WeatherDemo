@@ -3,15 +3,12 @@ import { createPinia, setActivePinia } from "pinia";
 import { useWeatherStore } from "@/features/weather/stores/weather";
 import type { CityWeatherBundle, LocationRecord } from "@/features/weather/types";
 
-const {
-  getCityWeatherBundleMock,
-  getSavedCityWeatherSummaryMock,
-  resolveLocationMock,
-} = vi.hoisted(() => ({
-  resolveLocationMock: vi.fn(),
-  getCityWeatherBundleMock: vi.fn(),
-  getSavedCityWeatherSummaryMock: vi.fn(),
-}));
+const { getCityWeatherBundleMock, getSavedCityWeatherSummaryMock, resolveLocationMock } =
+  vi.hoisted(() => ({
+    resolveLocationMock: vi.fn(),
+    getCityWeatherBundleMock: vi.fn(),
+    getSavedCityWeatherSummaryMock: vi.fn(),
+  }));
 
 vi.mock("@/features/weather/services/qweather", () => ({
   resolveLocation: resolveLocationMock,
@@ -99,14 +96,16 @@ describe("useWeatherStore", () => {
       },
     ]);
 
-    expect(store.getSavedCitySummary({
-      id: "101010100",
-      province: "北京市",
-      city: "北京",
-      locationId: "101010100",
-      latitude: "39.90499",
-      longitude: "116.40529",
-    })?.textBilingual.en).toBe("Sunny");
+    expect(
+      store.getSavedCitySummary({
+        id: "101010100",
+        province: "北京市",
+        city: "北京",
+        locationId: "101010100",
+        latitude: "39.90499",
+        longitude: "116.40529",
+      })?.textBilingual.en
+    ).toBe("Sunny");
   });
 
   it("deduplicates repeated saved-city hydration calls within the summary ttl window", async () => {

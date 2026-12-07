@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import type { HomeComparePreset, HomeSavedCityIntelligence } from "@/features/home/utils/homeWorkspaceIntelligence";
 import {
   buildHighestRiskSavedCity,
   buildHomeComparePreset,
@@ -32,255 +31,100 @@ export const useHomeLocationSearch = () => {
 
   const searchQuery = shallowRef("");
   const showTips = shallowRef(false);
-
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let blurTimer: ReturnType<typeof setTimeout> | null = null;
   let activeSearchController: AbortController | null = null;
-  let searchRequestId = 0;
+  let reqId = 0;
 
-  const recentLocations = computed(() =>
-    recentLocationIds.value
-      .map((locationId) => savedCities.value.find((city) => city.locationId === locationId || city.id === locationId))
-      .filter((city): city is SavedCity => Boolean(city))
-      .slice(0, 4)
+  const findById = (id: string) => savedCities.value.find((c) => (c.locationId || c.id) === id);
+  const mapIds = (ids: string[], max: number) =>
+    ids
+      .map(findById)
+      .filter((c): c is SavedCity => Boolean(c))
+      .slice(0, max);
+
+  const recentLocations = computed(() => mapIds(recentLocationIds.value, 4));
+  const persistedCompare = computed(() => mapIds(compareLocationIds.value, 4));
+  const comparePreview = computed(() =>
+    (persistedCompare.value.length ? persistedCompare.value : savedCities.value).slice(0, 2)
+  );
+  const compareQuery = computed(
+    () =>
+      (persistedCompare.value.length ? persistedCompare.value : savedCities.value.slice(0, 2))
+        .map((c) => c.locationId || c.id)
+        .join(",") || undefined
   );
 
-  const comparePreview = computed(() => {
-    const explicitCompare = compareLocationIds.value
-      .map((locationId) => savedCities.value.find((city) => (city.locationId || city.id) === locationId))
-      .filter((city): city is SavedCity => Boolean(city));
-
-    return explicitCompare.length ? explicitCompare.slice(0, 2) : savedCities.value.slice(0, 2);
-  });
-
-  const persistedCompareCities = computed(() =>
-    compareLocationIds.value
-      .map((locationId) => savedCities.value.find((city) => (city.locationId || city.id) === locationId))
-      .filter((city): city is SavedCity => Boolean(city))
-      .slice(0, 4)
-  );
-
-  const compareQueryIds = computed(() => {
-    const explicitCompareIds = compareLocationIds.value.filter((locationId) =>
-      savedCities.value.some((city) => (city.locationId || city.id) === locationId)
-    );
-
-    return explicitCompareIds.length
-      ? explicitCompareIds
-      : savedCities.value.slice(0, 2).map((city) => city.locationId || city.id);
-  });
-  const compareQueryValue = computed(() => compareQueryIds.value.join(",") || undefined);
-
-  const comparePreset = computed<HomeComparePreset | null>(() =>
-    buildHomeComparePreset(persistedCompareCities.value)
-  );
-
-  const savedCityIntelligence = computed<HomeSavedCityIntelligence | null>(() =>
+  const comparePreset = computed(() => buildHomeComparePreset(persistedCompare.value));
+  const savedCityIntelligence = computed(() =>
     buildHighestRiskSavedCity(
-      savedCities.value.map((city) => ({
-        city,
-        summary: weatherStore.getSavedCitySummary(city),
-      }))
+      savedCities.value.map((city) => ({ city, summary: weatherStore.getSavedCitySummary(city) }))
     )
   );
 
-  const buildCityJourneyQuery = ({
-    savedCityId,
-    locationId,
-    latitude,
-    longitude,
-    group,
-  }: {
-    savedCityId?: string;
-    locationId?: string;
-    latitude?: string;
-    longitude?: string;
-    group: "all" | "recent";
-  }) => ({
-    id: savedCityId,
-    qid: locationId,
-    lat: latitude,
-    lon: longitude,
-    group,
-    compare: compareQueryValue.value,
-  });
+  const pushCity = (
+    params: { province: string; city: string },
+    query: { id?: string; qid?: string; lat?: string; lon?: string; group: "all" | "recent" }
+  ) => router.push({ name: "cityview", params, query: { ...query, compare: compareQuery.value } });
 
-  const workspaceShortcutSummary = computed(() => ({
-    savedCount: savedCities.value.length,
-    recentCount: recentLocations.value.length,
-    compareCount: comparePreview.value.length,
-  }));
-
-  const openWorkspace = async (group: "all" | "recent" = "all") => {
-    await router.push({
-      name: "workspace",
-      query: {
-        group,
-        compare: compareQueryValue.value,
-      },
-    });
-  };
-
-  const openComparePreset = async (): Promise<void> => {
-    if (!comparePreset.value) {
-      return;
-    }
-
-    await router.push({
-      name: "workspace",
-      query: {
-        group: "all",
-        compare: comparePreset.value.compareQuery,
-      },
-    });
-  };
-
-  const openLocation = (location: LocationRecord, group: "all" | "recent" = "recent") => {
-    const savedCity = savedCities.value.find((city) => (city.locationId || city.id) === location.id);
-
-    workspaceStore.rememberRecentLocation(location.id);
-    void router.push({
-      name: "cityview",
-      params: {
-        province: location.province || location.name,
-        city: location.name,
-      },
-      query: buildCityJourneyQuery({
-        savedCityId: savedCity?.id,
-        locationId: location.id,
-        latitude: location.latitude,
-        longitude: location.longitude,
-        group,
-      }),
-    });
-  };
-
-  const selectTip = (location: LocationRecord) => {
-    openLocation(location);
-    searchQuery.value = location.name;
-    showTips.value = false;
+  const openLocation = (loc: LocationRecord, group: "all" | "recent" = "recent") => {
+    workspaceStore.rememberRecentLocation(loc.id);
+    void pushCity(
+      { province: loc.province || loc.name, city: loc.name },
+      { id: findById(loc.id)?.id, qid: loc.id, lat: loc.latitude, lon: loc.longitude, group }
+    );
   };
 
   const openSavedCity = (city: SavedCity, group: "all" | "recent" = "all") => {
-    const locationId = city.locationId || city.id;
-
-    workspaceStore.rememberRecentLocation(locationId);
-    void router.push({
-      name: "cityview",
-      params: {
-        province: city.province,
-        city: city.city,
-      },
-      query: buildCityJourneyQuery({
-        savedCityId: city.id,
-        locationId,
-        latitude: city.latitude,
-        longitude: city.longitude,
-        group,
-      }),
-    });
+    const qid = city.locationId || city.id;
+    workspaceStore.rememberRecentLocation(qid);
+    void pushCity(
+      { province: city.province, city: city.city },
+      { id: city.id, qid, lat: city.latitude, lon: city.longitude, group }
+    );
   };
 
-  const openRecentCity = (city: SavedCity) => {
-    openSavedCity(city, "recent");
-  };
-
-  const openCompareCity = (city: SavedCity) => {
-    openSavedCity(city, "all");
-  };
-
-  const selectFirstTip = () => {
-    const firstTip = searchResults.value[0];
-    if (firstTip) {
-      selectTip(firstTip);
-    }
-  };
-
-  const onInputFocus = () => {
-    if (blurTimer) {
-      clearTimeout(blurTimer);
-      blurTimer = null;
-    }
-
-    if (searchResults.value.length) {
-      showTips.value = true;
-    }
-  };
-
-  const onInputBlur = () => {
-    blurTimer = setTimeout(() => {
-      showTips.value = false;
-    }, 120);
-  };
-
-  const openCurrentLocation = () => {
-    if (currentLocation.value) {
-      openLocation(currentLocation.value.location, "recent");
-    }
+  const selectTip = (loc: LocationRecord) => {
+    openLocation(loc);
+    searchQuery.value = loc.name;
+    showTips.value = false;
   };
 
   onMounted(() => {
     workspaceStore.hydrate();
     void locationsStore.loadSavedCities();
   });
-
-  watch(
-    savedCities,
-    (cities) => {
-      void weatherStore.hydrateSavedCitySummaries(cities);
-    },
-    { immediate: true }
-  );
+  watch(savedCities, (cities) => void weatherStore.hydrateSavedCitySummaries(cities), {
+    immediate: true,
+  });
 
   watch(searchQuery, (value) => {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-
-    if (activeSearchController) {
-      activeSearchController.abort();
-      activeSearchController = null;
-    }
-
-    const keyword = value.trim();
-    if (!keyword) {
-      searchRequestId += 1;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    activeSearchController?.abort();
+    activeSearchController = null;
+    const kw = value.trim();
+    if (!kw) {
+      reqId += 1;
       locationsStore.clearSearch();
       showTips.value = false;
       return;
     }
-
     debounceTimer = setTimeout(async () => {
-      const requestId = ++searchRequestId;
-      const controller = new AbortController();
-      activeSearchController = controller;
-      const results = await locationsStore.searchByKeyword(keyword, {
-        signal: controller.signal,
-      });
-
-      if (controller.signal.aborted || requestId !== searchRequestId) {
-        return;
-      }
-
-      showTips.value = results.length > 0;
+      const id = ++reqId;
+      const ctrl = new AbortController();
+      activeSearchController = ctrl;
+      const res = await locationsStore.searchByKeyword(kw, { signal: ctrl.signal });
+      if (!ctrl.signal.aborted && id === reqId) showTips.value = res.length > 0;
     }, 400);
   });
 
   onBeforeUnmount(() => {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-
-    if (blurTimer) {
-      clearTimeout(blurTimer);
-    }
-
-    if (activeSearchController) {
-      activeSearchController.abort();
-      activeSearchController = null;
-    }
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (blurTimer) clearTimeout(blurTimer);
+    activeSearchController?.abort();
   });
 
+  const isSearching = computed(() => searchStatus.value === "loading");
   return {
     comparePreset,
     comparePreview,
@@ -288,18 +132,32 @@ export const useHomeLocationSearch = () => {
     errorMessage: searchError,
     formatTemperature,
     formatWind,
-    isLoading: computed(() => searchStatus.value === "loading"),
+    isLoading: isSearching,
     isLocating: computed(() => currentLocationStatus.value === "loading"),
-    isSearching: computed(() => searchStatus.value === "loading"),
+    isSearching,
     locationErrorMessage: currentLocationError,
-    onInputBlur,
-    onInputFocus,
-    openComparePreset,
-    openCompareCity,
-    openCurrentLocation,
-    openRecentCity,
+    onInputBlur: () => {
+      blurTimer = setTimeout(() => (showTips.value = false), 120);
+    },
+    onInputFocus: () => {
+      if (blurTimer) clearTimeout(blurTimer);
+      blurTimer = null;
+      if (searchResults.value.length) showTips.value = true;
+    },
+    openComparePreset: () =>
+      comparePreset.value
+        ? router.push({
+            name: "workspace",
+            query: { group: "all", compare: comparePreset.value.compareQuery },
+          })
+        : Promise.resolve(),
+    openCompareCity: (c: SavedCity) => openSavedCity(c, "all"),
+    openCurrentLocation: () =>
+      currentLocation.value && openLocation(currentLocation.value.location, "recent"),
+    openRecentCity: (c: SavedCity) => openSavedCity(c, "recent"),
     openSavedCity,
-    openWorkspace,
+    openWorkspace: (group: "all" | "recent" = "all") =>
+      router.push({ name: "workspace", query: { group, compare: compareQuery.value } }),
     recentLocations,
     requestCurrentLocation: locationsStore.requestCurrentLocation,
     searchQuery,
@@ -307,8 +165,14 @@ export const useHomeLocationSearch = () => {
     savedCityIntelligence,
     savedCities,
     selectTip,
-    selectFirstTip,
+    selectFirstTip: () => {
+      if (searchResults.value[0]) selectTip(searchResults.value[0]);
+    },
     showTips,
-    workspaceShortcutSummary,
+    workspaceShortcutSummary: computed(() => ({
+      savedCount: savedCities.value.length,
+      recentCount: recentLocations.value.length,
+      compareCount: comparePreview.value.length,
+    })),
   };
 };

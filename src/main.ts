@@ -3,7 +3,6 @@ import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
 import "./style.css";
-import "./firebase";
 import "qweather-icons/font/qweather-icons.css";
 import { useSettingsStore } from "@/features/settings/stores/settings";
 

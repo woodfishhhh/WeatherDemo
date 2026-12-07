@@ -171,7 +171,10 @@ test("unit and motion preferences persist and affect workspace output", async ({
   await expect(page.getByTestId("workspace-filter-group")).toHaveValue("favorites");
   await expect(page).toHaveURL(/group=favorites/);
   await expect(page.getByTestId("workspace-city-card").first()).toContainText("73°F");
-  await expect(page.getByTestId("workspace-trend-panel").first()).toHaveAttribute("data-motion", "reduced");
+  await expect(page.getByTestId("workspace-trend-panel").first()).toHaveAttribute(
+    "data-motion",
+    "reduced"
+  );
 });
 
 test("invalid persisted settings fall back safely", async ({ page }) => {

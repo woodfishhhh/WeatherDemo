@@ -11,7 +11,6 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    AnimatedPlaceholder: typeof import('./components/AnimatedPlaceholder.vue')['default']
     AsyncCityView: typeof import('./components/AsyncCityView.vue')['default']
     BaseModal: typeof import('./components/BaseModal.vue')['default']
     BilingualStack: typeof import('./components/BilingualStack.vue')['default']
@@ -30,5 +29,6 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SiteNavigation: typeof import('./components/SiteNavigation.vue')['default']
+    SwissSvgChart: typeof import('./components/charts/SwissSvgChart.vue')['default']
   }
 }

@@ -92,14 +92,16 @@ type HomeLocationSearchOptions = {
 
 const createHomeLocationSearchState = (options: HomeLocationSearchOptions = {}) => ({
   comparePreset: shallowRef(
-    options.comparePreset === undefined ? {
-      label: "北京 · 上海",
-      cityNames: ["北京", "上海"],
-      compareQuery: "101010100,101020100",
-      descriptionEn: "Reopen the persisted compare lane directly from home without rebuilding the selection.",
-      descriptionZh: "不用重新挑选城市，直接从首页恢复上一次的对比集合。",
-    }
-    : options.comparePreset
+    options.comparePreset === undefined
+      ? {
+          label: "北京 · 上海",
+          cityNames: ["北京", "上海"],
+          compareQuery: "101010100,101020100",
+          descriptionEn:
+            "Reopen the persisted compare lane directly from home without rebuilding the selection.",
+          descriptionZh: "不用重新挑选城市，直接从首页恢复上一次的对比集合。",
+        }
+      : options.comparePreset
   ),
   comparePreview: shallowRef(
     options.comparePreview ?? [
@@ -120,25 +122,25 @@ const createHomeLocationSearchState = (options: HomeLocationSearchOptions = {}) 
   currentLocation: shallowRef(
     options.currentLocation === undefined
       ? {
-        location: {
-          id: "101010100",
-          name: "Beijing",
-          province: "Beijing",
-          district: "Chaoyang",
-          latitude: "39.90499",
-          longitude: "116.40529",
-        },
-        weather: {
-          temperature: "23",
-          textBilingual: {
-            en: "Sunny",
-            zh: "晴",
+          location: {
+            id: "101010100",
+            name: "Beijing",
+            province: "Beijing",
+            district: "Chaoyang",
+            latitude: "39.90499",
+            longitude: "116.40529",
           },
-          icon: "100",
-          humidity: "35",
-          windScale: "3",
-        },
-      }
+          weather: {
+            temperature: "23",
+            textBilingual: {
+              en: "Sunny",
+              zh: "晴",
+            },
+            icon: "100",
+            humidity: "35",
+            windScale: "3",
+          },
+        }
       : options.currentLocation
   ),
   errorMessage: shallowRef(options.errorMessage ?? ""),
@@ -195,19 +197,20 @@ const createHomeLocationSearchState = (options: HomeLocationSearchOptions = {}) 
     ]
   ),
   savedCityIntelligence: shallowRef(
-    options.savedCityIntelligence === undefined ? {
-      city: {
-        id: "saved-guangzhou",
-        city: "广州",
-        province: "广东省",
-        locationId: "101280101",
-      },
-      severity: "high",
-      summaryEn: "This saved city is carrying the sharpest weather signal in your list.",
-      summaryZh: "这座已收藏城市目前承载着最强的一档天气信号。",
-      detail: "Precip 6.2 mm · Humidity 76% · Wind 10 km/h",
-    }
-    : options.savedCityIntelligence
+    options.savedCityIntelligence === undefined
+      ? {
+          city: {
+            id: "saved-guangzhou",
+            city: "广州",
+            province: "广东省",
+            locationId: "101280101",
+          },
+          severity: "high",
+          summaryEn: "This saved city is carrying the sharpest weather signal in your list.",
+          summaryZh: "这座已收藏城市目前承载着最强的一档天气信号。",
+          detail: "Precip 6.2 mm · Humidity 76% · Wind 10 km/h",
+        }
+      : options.savedCityIntelligence
   ),
   selectFirstTip: vi.fn(),
   selectTip: vi.fn(),
@@ -272,7 +275,9 @@ describe("HomeView", () => {
     );
     expect(wrapper.get('[data-testid="saved-city-intelligence-strip"]').text()).toContain("广州");
     expect(wrapper.findAll('[data-testid="recent-location-chip"]')).toHaveLength(1);
-    expect(wrapper.get('[data-testid="workspace-shortcuts"]').text()).toContain("Comparative Analysis");
+    expect(wrapper.get('[data-testid="workspace-shortcuts"]').text()).toContain(
+      "Comparative Analysis"
+    );
     expect(wrapper.get('[data-testid="home-compare-preset"]').text()).toContain("北京 · 上海");
     expect(wrapper.find('[data-testid="saved-locations-section"]').exists()).toBe(true);
   });
@@ -289,7 +294,7 @@ describe("HomeView", () => {
     await wrapper.get('[data-testid="recent-location-chip"]').trigger("click");
     await wrapper.get('[data-testid="compare-preview-card"]').trigger("click");
 
-    expect(state.openSavedCity).toHaveBeenCalledWith(state.savedCityIntelligence.value.city);
+    expect(state.openSavedCity).toHaveBeenCalledWith(state.savedCityIntelligence.value!.city);
     expect(state.openWorkspace).toHaveBeenCalledTimes(1);
     expect(state.openWorkspace).toHaveBeenCalledWith("all");
     expect(state.openComparePreset).toHaveBeenCalledTimes(1);

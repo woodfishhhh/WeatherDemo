@@ -39,7 +39,9 @@ describe("platform surfaces", () => {
     });
 
     expect(emptyWrapper.get('[data-testid="empty-state"]').text()).toContain("Nothing here yet");
-    expect(errorWrapper.get('[data-testid="error-state"]').text()).toContain("Trend data unavailable");
+    expect(errorWrapper.get('[data-testid="error-state"]').text()).toContain(
+      "Trend data unavailable"
+    );
   });
 
   it("renders chart frames and skeletons with motion metadata", () => {
@@ -63,9 +65,13 @@ describe("platform surfaces", () => {
       },
     });
 
-    expect(chartWrapper.get('[data-testid="chart-frame"]').attributes("data-motion")).toBe("reduced");
+    expect(chartWrapper.get('[data-testid="chart-frame"]').attributes("data-motion")).toBe(
+      "reduced"
+    );
     expect(chartWrapper.text()).toContain("Chart body");
     expect(chartWrapper.text()).toContain("Footer");
-    expect(skeletonWrapper.get('[data-testid="platform-panel-skeleton"]').classes()).toContain("animate-pulse");
+    expect(skeletonWrapper.get('[data-testid="platform-panel-skeleton"]').classes()).toContain(
+      "animate-pulse"
+    );
   });
 });

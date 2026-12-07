@@ -175,7 +175,9 @@ test("historical trend chart renders deterministic mocked series", async ({ page
   await gotoRoute(page, cityRoute);
 
   await expect(page.getByTestId("trend-chart-temperature")).toBeVisible();
-  await page.locator('[data-testid="trend-chart-temperature"] canvas').hover({ position: { x: 120, y: 120 } });
+  await page
+    .locator('[data-testid="trend-chart-temperature"] svg')
+    .hover({ position: { x: 120, y: 120 } });
   await expect(page.getByTestId("trend-tooltip")).toBeVisible();
 });
 
@@ -197,7 +199,10 @@ test("reduced-motion mode disables animated chart reveals", async ({ page }) => 
   await installTrendMocks(page);
   await gotoRoute(page, cityRoute);
 
-  await expect(page.getByTestId("trend-chart-temperature")).toHaveAttribute("data-motion", "reduced");
+  await expect(page.getByTestId("trend-chart-temperature")).toHaveAttribute(
+    "data-motion",
+    "reduced"
+  );
 });
 
 test("malformed historical payload falls back to the trend unavailable state", async ({ page }) => {
@@ -209,7 +214,9 @@ test("malformed historical payload falls back to the trend unavailable state", a
   await expect(page.getByRole("button", { name: /Retry Trends/i })).toBeVisible();
 });
 
-test("city intelligence degrades gracefully when optional datasets are unavailable", async ({ page }) => {
+test("city intelligence degrades gracefully when optional datasets are unavailable", async ({
+  page,
+}) => {
   await installTrendMocks(page, {
     invalidHistoricalPayload: true,
     missingDailyOptionalFields: true,

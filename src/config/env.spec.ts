@@ -17,7 +17,9 @@ const originalEnv = Object.fromEntries(
   ENV_KEYS.map((key) => [key, (import.meta.env as Record<string, string | undefined>)[key]])
 ) as Record<(typeof ENV_KEYS)[number], string | undefined>;
 
-const applyEnv = (overrides: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>): void => {
+const applyEnv = (
+  overrides: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>
+): void => {
   const env = import.meta.env as Record<string, string | undefined>;
 
   for (const key of ENV_KEYS) {

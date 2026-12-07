@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildCityWeatherIntelligence } from "@/features/weather/utils/weatherIntelligence";
 import type { CityWeatherBundle } from "@/features/weather/types";
 
-const createWeatherBundle = (
-  overrides: Partial<CityWeatherBundle> = {}
-): CityWeatherBundle => ({
+const createWeatherBundle = (overrides: Partial<CityWeatherBundle> = {}): CityWeatherBundle => ({
   location: {
     id: "101010100",
     name: "北京",
@@ -128,7 +126,7 @@ describe("buildCityWeatherIntelligence", () => {
       createWeatherBundle({
         daily: [
           {
-            ...createWeatherBundle().daily[0],
+            ...createWeatherBundle().daily[0]!,
             sunrise: undefined,
             sunset: undefined,
             uvIndex: undefined,

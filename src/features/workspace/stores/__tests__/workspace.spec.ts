@@ -44,7 +44,9 @@ describe("useWorkspaceStore", () => {
     expect(store.recentLocationIds).toEqual(["101020100"]);
     expect(store.compareLocationIds).toEqual([]);
 
-    expect(JSON.parse(window.localStorage.getItem("weather-workspace-state") || "{}")).toMatchObject({
+    expect(
+      JSON.parse(window.localStorage.getItem("weather-workspace-state") || "{}")
+    ).toMatchObject({
       favoriteLocationIds: [],
       recentLocationIds: ["101020100"],
       compareLocationIds: [],

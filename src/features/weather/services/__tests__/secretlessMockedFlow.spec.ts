@@ -68,7 +68,8 @@ describe("QWeather secretless mocked flows", () => {
       })
     );
 
-    const { __resetQWeatherRequestCache, searchLocations } = await import("@/features/weather/services/qweather");
+    const { __resetQWeatherRequestCache, searchLocations } =
+      await import("@/features/weather/services/qweather");
     __resetQWeatherRequestCache();
 
     const results = await searchLocations("北京");
@@ -110,7 +111,8 @@ describe("QWeather secretless mocked flows", () => {
       })
     );
 
-    const { __resetQWeatherRequestCache, getCurrentWeather } = await import("@/features/weather/services/qweather");
+    const { __resetQWeatherRequestCache, getCurrentWeather } =
+      await import("@/features/weather/services/qweather");
     __resetQWeatherRequestCache();
 
     const location: LocationRecord = {

@@ -41,6 +41,7 @@ vi.mock("@/features/locations/services/persistence", () => ({
 
 vi.mock("@/features/weather/services/qweather", () => ({
   getHistoricalTrends: getHistoricalTrendsMock,
+  getHourlyForecast: vi.fn(async () => []),
   getSavedCityWeatherSummary: getSavedCityWeatherSummaryMock,
   resolveLocation: resolveLocationMock,
 }));
@@ -93,7 +94,10 @@ const locationRecordForCity = (city: SavedCity): LocationRecord => ({
 
 const summaryByLocationId: Record<
   string,
-  Pick<SavedCityWeatherSummary, "temperature" | "humidity" | "windScale" | "windSpeed" | "province"> & {
+  Pick<
+    SavedCityWeatherSummary,
+    "temperature" | "humidity" | "windScale" | "windSpeed" | "province"
+  > & {
     precipitation: string;
   }
 > = {
@@ -124,7 +128,7 @@ const summaryByLocationId: Record<
 };
 
 const summaryForLocation = (locationId: string): SavedCityWeatherSummary => ({
-  ...(summaryByLocationId[locationId] ?? summaryByLocationId["101010100"]),
+  ...(summaryByLocationId[locationId] ?? summaryByLocationId["101010100"]!),
   text: "晴",
   textBilingual: {
     en: `Sunny ${locationId}`,
@@ -247,7 +251,9 @@ describe("useWorkspaceDashboard", () => {
       };
     });
 
-    resolveSavedCityLocationMock.mockImplementation(async (city: SavedCity) => locationRecordForCity(city));
+    resolveSavedCityLocationMock.mockImplementation(async (city: SavedCity) =>
+      locationRecordForCity(city)
+    );
     resolveLocationMock.mockImplementation(async ({ id, city, province }) =>
       id
         ? {
@@ -260,8 +266,12 @@ describe("useWorkspaceDashboard", () => {
           }
         : null
     );
-    getSavedCityWeatherSummaryMock.mockImplementation(async (location: LocationRecord) => summaryForLocation(location.id));
-    getHistoricalTrendsMock.mockImplementation(async (location: LocationRecord) => trendForLocation(location.id));
+    getSavedCityWeatherSummaryMock.mockImplementation(async (location: LocationRecord) =>
+      summaryForLocation(location.id)
+    );
+    getHistoricalTrendsMock.mockImplementation(async (location: LocationRecord) =>
+      trendForLocation(location.id)
+    );
   });
 
   it("syncs route query state into the workspace group and compare selection", async () => {
@@ -384,10 +394,14 @@ describe("useWorkspaceDashboard", () => {
     expect(dashboard.compareMetrics.value.find((metric) => metric.id === "warmest")).toMatchObject({
       value: "广州 27°C",
     });
-    expect(dashboard.compareMetrics.value.find((metric) => metric.id === "windiest")).toMatchObject({
-      value: "上海 22 km/h",
-    });
-    expect(dashboard.compareMetrics.value.find((metric) => metric.id === "precipitation-risk")).toMatchObject({
+    expect(dashboard.compareMetrics.value.find((metric) => metric.id === "windiest")).toMatchObject(
+      {
+        value: "上海 22 km/h",
+      }
+    );
+    expect(
+      dashboard.compareMetrics.value.find((metric) => metric.id === "precipitation-risk")
+    ).toMatchObject({
       value: "广州 6.2 mm",
     });
 
@@ -429,15 +443,14 @@ describe("useWorkspaceDashboard", () => {
   });
 
   it("keeps loading trend insights distinct from unavailable copy", async () => {
-    savedCitiesState = [
-      createSavedCity("101010100", "北京"),
-      createSavedCity("101020100", "上海"),
-    ];
+    savedCitiesState = [createSavedCity("101010100", "北京"), createSavedCity("101020100", "上海")];
     setRouteQuery({
       group: "all",
       compare: "101010100,101020100",
     });
-    getHistoricalTrendsMock.mockImplementation(() => new Promise<HistoricalTrendState>(() => undefined));
+    getHistoricalTrendsMock.mockImplementation(
+      () => new Promise<HistoricalTrendState>(() => undefined)
+    );
 
     const dashboard = useWorkspaceDashboard();
     await settleWorkspace();
@@ -485,7 +498,9 @@ describe("useWorkspaceDashboard", () => {
       savedCount: 1,
       compareCount: 1,
     });
-    expect(dashboard.compareRecords.value.map((record) => record.locationId)).toEqual(["101020100"]);
+    expect(dashboard.compareRecords.value.map((record) => record.locationId)).toEqual([
+      "101020100",
+    ]);
     expect(workspaceStore.favoriteLocationIds).toEqual(["101020100"]);
     expect(workspaceStore.recentLocationIds).toEqual([]);
     expect(workspaceStore.compareLocationIds).toEqual(["101020100"]);
@@ -516,7 +531,10 @@ describe("useWorkspaceDashboard", () => {
     const dashboard = useWorkspaceDashboard();
     await settleWorkspace();
 
-    expect(deferredTrendStates.map((entry) => entry.locationId)).toEqual(["101010100", "101020100"]);
+    expect(deferredTrendStates.map((entry) => entry.locationId)).toEqual([
+      "101010100",
+      "101020100",
+    ]);
 
     setRouteQuery({
       ...currentRoute.query,

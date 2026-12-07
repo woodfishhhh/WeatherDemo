@@ -2,70 +2,40 @@ import { computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 export type WorkspaceGroup = "all" | "favorites" | "recent";
-
-const WORKSPACE_GROUPS: WorkspaceGroup[] = ["all", "favorites", "recent"];
 export const WORKSPACE_STORAGE_KEY = "weather-workspace-state";
+const GROUPS: WorkspaceGroup[] = ["all", "favorites", "recent"];
 const STORAGE_VERSION = 1;
-const MAX_COMPARE_LOCATIONS = 4;
-const MAX_RECENT_LOCATIONS = 8;
-const MAX_FAVORITE_LOCATIONS = 12;
+const LIMITS = { compare: 4, recent: 8, favorite: 12 };
 
-type WorkspacePersistedState = {
+type PersistedState = {
   version: number;
   favoriteLocationIds: string[];
   recentLocationIds: string[];
   compareLocationIds: string[];
 };
 
-const defaultPersistedState = (): WorkspacePersistedState => ({
+const emptyState = (): PersistedState => ({
   version: STORAGE_VERSION,
   favoriteLocationIds: [],
   recentLocationIds: [],
   compareLocationIds: [],
 });
 
-const sanitizeLocationIds = (input: unknown, limit: number): string[] => {
-  if (!Array.isArray(input)) {
-    return [];
-  }
-
-  const nextIds: string[] = [];
+const sanitizeIds = (input: unknown, limit: number): string[] => {
+  if (!Array.isArray(input)) return [];
+  const next: string[] = [];
   for (const item of input) {
-    if (typeof item !== "string") {
-      continue;
-    }
-
-    const normalizedId = item.trim();
-    if (!normalizedId || nextIds.includes(normalizedId)) {
-      continue;
-    }
-
-    nextIds.push(normalizedId);
-    if (nextIds.length >= limit) {
-      break;
+    const id = typeof item === "string" ? item.trim() : "";
+    if (id && !next.includes(id)) {
+      next.push(id);
+      if (next.length >= limit) break;
     }
   }
-
-  return nextIds;
+  return next;
 };
 
-const normalizeGroup = (group: WorkspaceGroup | string | null | undefined): WorkspaceGroup =>
-  group === "favorites" || group === "recent" || group === "all" ? group : "all";
-
-const normalizePersistedState = (input: unknown): WorkspacePersistedState => {
-  if (!input || typeof input !== "object") {
-    return defaultPersistedState();
-  }
-
-  const raw = input as Partial<WorkspacePersistedState>;
-
-  return {
-    version: STORAGE_VERSION,
-    favoriteLocationIds: sanitizeLocationIds(raw.favoriteLocationIds, MAX_FAVORITE_LOCATIONS),
-    recentLocationIds: sanitizeLocationIds(raw.recentLocationIds, MAX_RECENT_LOCATIONS),
-    compareLocationIds: sanitizeLocationIds(raw.compareLocationIds, MAX_COMPARE_LOCATIONS),
-  };
-};
+const normalizeGroup = (g: unknown): WorkspaceGroup =>
+  g === "favorites" || g === "recent" || g === "all" ? g : "all";
 
 export const useWorkspaceStore = defineStore("workspace", () => {
   const selectedGroup = shallowRef<WorkspaceGroup>("all");
@@ -74,140 +44,54 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   const favoriteLocationIds = shallowRef<string[]>([]);
   const hasHydrated = shallowRef(false);
 
-  const availableGroups = computed(() => WORKSPACE_GROUPS);
-
-  const snapshot = (): WorkspacePersistedState => ({
+  const snapshot = (): PersistedState => ({
     version: STORAGE_VERSION,
     favoriteLocationIds: favoriteLocationIds.value,
     recentLocationIds: recentLocationIds.value,
     compareLocationIds: compareLocationIds.value,
   });
 
-  const applyPersistedState = (state: WorkspacePersistedState): void => {
-    favoriteLocationIds.value = state.favoriteLocationIds;
-    recentLocationIds.value = state.recentLocationIds;
-    compareLocationIds.value = state.compareLocationIds;
+  const apply = (s: PersistedState) => {
+    favoriteLocationIds.value = s.favoriteLocationIds;
+    recentLocationIds.value = s.recentLocationIds;
+    compareLocationIds.value = s.compareLocationIds;
   };
 
-  const persist = (): void => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(snapshot()));
+  const persist = () => {
+    if (typeof window !== "undefined")
+      window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(snapshot()));
   };
 
-  const hydrate = (): WorkspacePersistedState => {
+  const hydrate = (): PersistedState => {
     if (hasHydrated.value || typeof window === "undefined") {
       hasHydrated.value = true;
       return snapshot();
     }
-
     hasHydrated.value = true;
     const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
     if (!raw) {
-      applyPersistedState(defaultPersistedState());
+      apply(emptyState());
       return snapshot();
     }
-
     try {
-      const parsed = JSON.parse(raw);
-      const normalized = normalizePersistedState(parsed);
-      applyPersistedState(normalized);
-
-      const requiresRewrite =
-        !parsed ||
-        typeof parsed !== "object" ||
-        (parsed as WorkspacePersistedState).version !== STORAGE_VERSION;
-
-      if (requiresRewrite) {
-        persist();
-      }
+      const p = JSON.parse(raw) as Partial<PersistedState> | null;
+      apply({
+        version: STORAGE_VERSION,
+        favoriteLocationIds: sanitizeIds(p?.favoriteLocationIds, LIMITS.favorite),
+        recentLocationIds: sanitizeIds(p?.recentLocationIds, LIMITS.recent),
+        compareLocationIds: sanitizeIds(p?.compareLocationIds, LIMITS.compare),
+      });
+      if (!p || typeof p !== "object" || p.version !== STORAGE_VERSION) persist();
     } catch {
-      applyPersistedState(defaultPersistedState());
+      apply(emptyState());
       persist();
     }
-
     return snapshot();
   };
 
-  const ensureHydrated = (): void => {
-    if (!hasHydrated.value) {
-      hydrate();
-    }
+  const ensure = () => {
+    if (!hasHydrated.value) hydrate();
   };
-
-  const setSelectedGroup = (group: WorkspaceGroup | string | null | undefined): WorkspaceGroup => {
-    selectedGroup.value = normalizeGroup(group);
-    return selectedGroup.value;
-  };
-
-  const rememberRecentLocation = (locationId: string | undefined): string[] => {
-    ensureHydrated();
-
-    if (!locationId) {
-      return recentLocationIds.value;
-    }
-
-    recentLocationIds.value = [
-      locationId,
-      ...recentLocationIds.value.filter((item) => item !== locationId),
-    ].slice(0, MAX_RECENT_LOCATIONS);
-    persist();
-
-    return recentLocationIds.value;
-  };
-
-  const toggleCompareLocation = (locationId: string): string[] => {
-    ensureHydrated();
-
-    if (compareLocationIds.value.includes(locationId)) {
-      compareLocationIds.value = compareLocationIds.value.filter((item) => item !== locationId);
-      persist();
-      return compareLocationIds.value;
-    }
-
-    compareLocationIds.value = [...compareLocationIds.value, locationId].slice(-MAX_COMPARE_LOCATIONS);
-    persist();
-    return compareLocationIds.value;
-  };
-
-  const syncCompareLocations = (locationIds: string[]): string[] => {
-    ensureHydrated();
-    compareLocationIds.value = sanitizeLocationIds(locationIds, MAX_COMPARE_LOCATIONS);
-    persist();
-    return compareLocationIds.value;
-  };
-
-  const toggleFavoriteLocation = (locationId: string): string[] => {
-    ensureHydrated();
-
-    if (favoriteLocationIds.value.includes(locationId)) {
-      favoriteLocationIds.value = favoriteLocationIds.value.filter((item) => item !== locationId);
-      persist();
-      return favoriteLocationIds.value;
-    }
-
-    favoriteLocationIds.value = [locationId, ...favoriteLocationIds.value].slice(0, MAX_FAVORITE_LOCATIONS);
-    persist();
-    return favoriteLocationIds.value;
-  };
-
-  const pruneLocationIds = (validLocationIds: string[]): WorkspacePersistedState => {
-    ensureHydrated();
-    const validIdSet = new Set(sanitizeLocationIds(validLocationIds, Number.MAX_SAFE_INTEGER));
-    favoriteLocationIds.value = favoriteLocationIds.value.filter((item) => validIdSet.has(item));
-    recentLocationIds.value = recentLocationIds.value.filter((item) => validIdSet.has(item));
-    compareLocationIds.value = compareLocationIds.value.filter((item) => validIdSet.has(item));
-    persist();
-    return snapshot();
-  };
-
-  const isFavoriteLocation = (locationId: string | undefined): boolean =>
-    locationId ? favoriteLocationIds.value.includes(locationId) : false;
-
-  const isCompareLocation = (locationId: string | undefined): boolean =>
-    locationId ? compareLocationIds.value.includes(locationId) : false;
 
   return {
     selectedGroup,
@@ -215,16 +99,55 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     compareLocationIds,
     favoriteLocationIds,
     hasHydrated,
-    availableGroups,
+    availableGroups: computed(() => GROUPS),
     hydrate,
     snapshot,
-    setSelectedGroup,
-    rememberRecentLocation,
-    toggleCompareLocation,
-    syncCompareLocations,
-    toggleFavoriteLocation,
-    pruneLocationIds,
-    isFavoriteLocation,
-    isCompareLocation,
+    setSelectedGroup: (group: WorkspaceGroup | string | null | undefined) =>
+      (selectedGroup.value = normalizeGroup(group)),
+    rememberRecentLocation: (id: string | undefined) => {
+      ensure();
+      if (!id) return recentLocationIds.value;
+      recentLocationIds.value = [id, ...recentLocationIds.value.filter((x) => x !== id)].slice(
+        0,
+        LIMITS.recent
+      );
+      persist();
+      return recentLocationIds.value;
+    },
+    toggleCompareLocation: (id: string) => {
+      ensure();
+      compareLocationIds.value = compareLocationIds.value.includes(id)
+        ? compareLocationIds.value.filter((x) => x !== id)
+        : [...compareLocationIds.value, id].slice(-LIMITS.compare);
+      persist();
+      return compareLocationIds.value;
+    },
+    syncCompareLocations: (ids: string[]) => {
+      ensure();
+      compareLocationIds.value = sanitizeIds(ids, LIMITS.compare);
+      persist();
+      return compareLocationIds.value;
+    },
+    toggleFavoriteLocation: (id: string) => {
+      ensure();
+      favoriteLocationIds.value = favoriteLocationIds.value.includes(id)
+        ? favoriteLocationIds.value.filter((x) => x !== id)
+        : [id, ...favoriteLocationIds.value].slice(0, LIMITS.favorite);
+      persist();
+      return favoriteLocationIds.value;
+    },
+    pruneLocationIds: (validIds: string[]) => {
+      ensure();
+      const valid = new Set(sanitizeIds(validIds, Number.MAX_SAFE_INTEGER));
+      favoriteLocationIds.value = favoriteLocationIds.value.filter((x) => valid.has(x));
+      recentLocationIds.value = recentLocationIds.value.filter((x) => valid.has(x));
+      compareLocationIds.value = compareLocationIds.value.filter((x) => valid.has(x));
+      persist();
+      return snapshot();
+    },
+    isFavoriteLocation: (id: string | undefined) =>
+      Boolean(id && favoriteLocationIds.value.includes(id)),
+    isCompareLocation: (id: string | undefined) =>
+      Boolean(id && compareLocationIds.value.includes(id)),
   };
 });

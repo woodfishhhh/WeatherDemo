@@ -11,13 +11,20 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 120000,
+    env: {
+      VITE_QWEATHER_API_HOST: "http://127.0.0.1:4173/__mock_qweather__",
+      VITE_QWEATHER_API_KEY: "test-qweather-key",
+    },
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: process.env.CI ? undefined : "chrome",
+      },
     },
   ],
 });

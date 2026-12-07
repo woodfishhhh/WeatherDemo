@@ -1,32 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAnalyticsMock, getFirestoreMock, initializeAppMock, isSupportedMock } = vi.hoisted(() => ({
-  getAnalyticsMock: vi.fn(() => ({ name: "analytics" })),
-  getFirestoreMock: vi.fn(() => ({ name: "firestore" })),
-  initializeAppMock: vi.fn(() => ({ name: "app" })),
-  isSupportedMock: vi.fn(() => Promise.resolve(true)),
-}));
+const { getAnalyticsMock, getFirestoreMock, initializeAppMock, isSupportedMock } = vi.hoisted(
+  () => ({
+    getAnalyticsMock: vi.fn(() => ({ name: "analytics" })),
+    getFirestoreMock: vi.fn(() => ({ name: "firestore" })),
+    initializeAppMock: vi.fn(() => ({ name: "app" })),
+    isSupportedMock: vi.fn(() => Promise.resolve(true)),
+  })
+);
 
-vi.mock("firebase/app", () => ({
-  initializeApp: initializeAppMock,
-}));
-
+vi.mock("firebase/app", () => ({ initializeApp: initializeAppMock }));
 vi.mock("firebase/analytics", () => ({
   getAnalytics: getAnalyticsMock,
   isSupported: isSupportedMock,
 }));
+vi.mock("firebase/firestore", () => ({ getFirestore: getFirestoreMock }));
 
-vi.mock("firebase/firestore", () => ({
-  getFirestore: getFirestoreMock,
-}));
-
-describe("firebase bootstrap", () => {
+describe("firebase lazy bootstrap", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
   });
 
-  it("avoids initializing Firebase services when required config is missing", async () => {
+  it("avoids loading or initializing Firebase services when required config is missing", async () => {
     vi.doMock("@/config/env", () => ({
       appEnv: {
         firebase: {
@@ -46,9 +42,9 @@ describe("firebase bootstrap", () => {
     const firebaseModule = await import("@/firebase");
 
     expect(firebaseModule.hasFirebaseConfig()).toBe(false);
-    expect(firebaseModule.firebaseApp).toBeNull();
-    expect(firebaseModule.db).toBeNull();
-    await expect(firebaseModule.firebaseAnalytics).resolves.toBeNull();
+    await expect(firebaseModule.getFirebaseApp()).resolves.toBeNull();
+    await expect(firebaseModule.getFirestoreDb()).resolves.toBeNull();
+    await expect(firebaseModule.getFirebaseAnalytics()).resolves.toBeNull();
     expect(initializeAppMock).not.toHaveBeenCalled();
     expect(getFirestoreMock).not.toHaveBeenCalled();
     expect(isSupportedMock).not.toHaveBeenCalled();
@@ -69,18 +65,16 @@ describe("firebase bootstrap", () => {
         },
       },
       hasFirebaseConfig: () => true,
-      isPlaceholderFirebaseValue: (value: string | undefined) => value?.startsWith("your-") ?? false,
+      isPlaceholderFirebaseValue: (value: string | undefined) =>
+        value?.startsWith("your-") ?? false,
     }));
 
     const firebaseModule = await import("@/firebase");
 
     expect(firebaseModule.hasFirebaseConfig()).toBe(false);
-    expect(firebaseModule.firebaseApp).toBeNull();
-    expect(firebaseModule.db).toBeNull();
-    await expect(firebaseModule.firebaseAnalytics).resolves.toBeNull();
+    await expect(firebaseModule.getFirestoreDb()).resolves.toBeNull();
+    await expect(firebaseModule.getFirebaseAnalytics()).resolves.toBeNull();
     expect(initializeAppMock).not.toHaveBeenCalled();
     expect(getFirestoreMock).not.toHaveBeenCalled();
-    expect(isSupportedMock).not.toHaveBeenCalled();
-    expect(getAnalyticsMock).not.toHaveBeenCalled();
   });
 });

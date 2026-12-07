@@ -16,7 +16,9 @@ const createSavedCity = (locationId: string, city: string): SavedCity => ({
   timezone: "Asia/Shanghai",
 });
 
-const createSummary = (overrides: Partial<SavedCityWeatherSummary> = {}): SavedCityWeatherSummary => ({
+const createSummary = (
+  overrides: Partial<SavedCityWeatherSummary> = {}
+): SavedCityWeatherSummary => ({
   temperature: "23",
   text: "晴",
   textBilingual: {

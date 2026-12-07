@@ -20,7 +20,13 @@ const {
   const routerInstance = { name: "router-instance" };
 
   appInstance.use.mockImplementation((plugin: unknown) => {
-    operations.push(plugin === piniaInstance ? "use:pinia" : plugin === routerInstance ? "use:router" : "use:other");
+    operations.push(
+      plugin === piniaInstance
+        ? "use:pinia"
+        : plugin === routerInstance
+          ? "use:router"
+          : "use:other"
+    );
     return appInstance;
   });
   appInstance.mount.mockImplementation(() => {
@@ -91,47 +97,14 @@ vi.mock("../../composables/useTheme", () => ({
   }),
 }));
 
-vi.mock("gsap", () => ({
-  default: {
-    registerPlugin: vi.fn(),
-    set: vi.fn(),
-    fromTo: vi.fn(),
-    ticker: {
-      add: vi.fn(),
-      remove: vi.fn(),
-      lagSmoothing: vi.fn(),
-    },
-    to: vi.fn(() => ({
-      kill: vi.fn(),
-      scrollTrigger: {
-        kill: vi.fn(),
-      },
-    })),
-  },
-}));
-
-vi.mock("gsap/ScrollTrigger", () => ({
-  ScrollTrigger: {
-    update: vi.fn(),
-  },
-}));
-
-vi.mock("lenis", () => ({
-  default: class LenisMock {
-    on() {}
-    start() {}
-    stop() {}
-    raf() {}
-    destroy() {}
-  },
-}));
-
 describe("main bootstrap contract", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     operationLog.length = 0;
     appMock.use.mockImplementation((plugin: unknown) => {
-      operationLog.push(plugin === piniaMock ? "use:pinia" : plugin === routerMock ? "use:router" : "use:other");
+      operationLog.push(
+        plugin === piniaMock ? "use:pinia" : plugin === routerMock ? "use:router" : "use:other"
+      );
       return appMock;
     });
     appMock.mount.mockImplementation(() => {

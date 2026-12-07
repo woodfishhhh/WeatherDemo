@@ -1,101 +1,192 @@
 import type { LocationRecord } from "@/features/weather/types";
 import type { SavedCity } from "@/features/locations/services/persistence";
 
-const normalizeValue = (value?: string): string | undefined => {
-  if (typeof value !== "string") {
-    return undefined;
-  }
+type SavedCityIdentity = Pick<
+  SavedCity,
+  "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude"
+>;
+type LocationIdentity = Pick<
+  LocationRecord,
+  "id" | "province" | "name" | "latitude" | "longitude" | "adcode"
+>;
 
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
+const norm = (v?: string): string | undefined =>
+  typeof v === "string" && v.trim() ? v.trim() : undefined;
+const normCoords = (lat?: string, lon?: string): string | undefined => {
+  const a = norm(lat);
+  const b = norm(lon);
+  return a && b ? `${a},${b}` : undefined;
+};
+const pickLexMin = (a?: string, b?: string): string | undefined => {
+  const na = norm(a);
+  const nb = norm(b);
+  return !na ? nb : !nb ? na : na <= nb ? na : nb;
 };
 
-const normalizeCoords = (latitude?: string, longitude?: string): string | undefined => {
-  const normalizedLatitude = normalizeValue(latitude);
-  const normalizedLongitude = normalizeValue(longitude);
-
-  return normalizedLatitude && normalizedLongitude ? `${normalizedLatitude},${normalizedLongitude}` : undefined;
+const pickAtomicNamePair = (
+  a: Pick<SavedCity, "province" | "city">,
+  b: Pick<SavedCity, "province" | "city">
+) => {
+  const [pa, ca, pb, cb] = [
+    norm(a.province) ?? "",
+    norm(a.city) ?? "",
+    norm(b.province) ?? "",
+    norm(b.city) ?? "",
+  ];
+  if (!pa && !ca) return { province: pb, city: cb };
+  if (!pb && !cb) return { province: pa, city: ca };
+  if (ca.length !== cb.length)
+    return ca.length > cb.length ? { province: pa, city: ca } : { province: pb, city: cb };
+  if (pa.length !== pb.length)
+    return pa.length > pb.length ? { province: pa, city: ca } : { province: pb, city: cb };
+  return `${pa}::${ca}` <= `${pb}::${cb}` ? { province: pa, city: ca } : { province: pb, city: cb };
 };
 
-const collectSavedCityAliases = (
-  city: Pick<SavedCity, "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude">
+const pickAtomicCoords = (
+  a: Pick<SavedCity, "latitude" | "longitude">,
+  b: Pick<SavedCity, "latitude" | "longitude">
+) => {
+  const ca = normCoords(a.latitude, a.longitude);
+  const cb = normCoords(b.latitude, b.longitude);
+  const pickA = ca && (!cb || ca <= cb);
+  if (pickA) return { latitude: norm(a.latitude), longitude: norm(a.longitude) };
+  if (cb) return { latitude: norm(b.latitude), longitude: norm(b.longitude) };
+  return { latitude: undefined, longitude: undefined };
+};
+
+const aliasesOf = (
+  loc?: string,
+  adcode?: string,
+  lat?: string,
+  lon?: string,
+  prov?: string,
+  name?: string,
+  id?: string
 ): string[] => {
-  const aliases = [
-    normalizeValue(city.locationId) ? `location:${normalizeValue(city.locationId)}` : undefined,
-    normalizeValue(city.adcode) ? `adcode:${normalizeValue(city.adcode)}` : undefined,
-    normalizeCoords(city.latitude, city.longitude) ? `coords:${normalizeCoords(city.latitude, city.longitude)}` : undefined,
-    normalizeValue(city.id) ? `id:${normalizeValue(city.id)}` : undefined,
-    normalizeValue(city.province) && normalizeValue(city.city)
-      ? `name:${normalizeValue(city.province)}::${normalizeValue(city.city)}`
-      : undefined,
-  ].filter((alias): alias is string => Boolean(alias));
-
-  return Array.from(new Set(aliases));
+  const c = normCoords(lat, lon);
+  const p = norm(prov);
+  const n = norm(name);
+  return Array.from(
+    new Set(
+      [
+        norm(loc) ? `location:${norm(loc)}` : undefined,
+        norm(adcode) ? `adcode:${norm(adcode)}` : undefined,
+        c ? `coords:${c}` : undefined,
+        p && n ? `name:${p}::${n}` : undefined,
+        norm(id) ? `id:${norm(id)}` : undefined,
+      ].filter((x): x is string => Boolean(x))
+    )
+  );
 };
 
-const collectLocationAliases = (
-  location: Pick<LocationRecord, "id" | "province" | "name" | "latitude" | "longitude" | "adcode">
-): string[] => {
-  const aliases = [
-    normalizeValue(location.id) ? `location:${normalizeValue(location.id)}` : undefined,
-    normalizeValue(location.adcode) ? `adcode:${normalizeValue(location.adcode)}` : undefined,
-    normalizeCoords(location.latitude, location.longitude) ? `coords:${normalizeCoords(location.latitude, location.longitude)}` : undefined,
-    normalizeValue(location.province) && normalizeValue(location.name)
-      ? `name:${normalizeValue(location.province)}::${normalizeValue(location.name)}`
-      : undefined,
-  ].filter((alias): alias is string => Boolean(alias));
+export const collectSavedCityAliases = (c: SavedCityIdentity): string[] =>
+  aliasesOf(c.locationId, c.adcode, c.latitude, c.longitude, c.province, c.city, c.id);
 
-  return Array.from(new Set(aliases));
+const collectLocationAliases = (l: LocationIdentity): string[] =>
+  aliasesOf(l.id, l.adcode, l.latitude, l.longitude, l.province, l.name);
+
+export const getSavedCityKey = (c: SavedCityIdentity): string =>
+  collectSavedCityAliases(c)[0] || `${c.province}::${c.city}`;
+
+export const getLocationRecordKey = (l: LocationIdentity): string =>
+  collectLocationAliases(l)[0] || `coords:${l.latitude},${l.longitude}`;
+
+export const isSameSavedCity = (a: SavedCityIdentity, b: SavedCityIdentity): boolean =>
+  getSavedCityKey(a) === getSavedCityKey(b);
+
+export const matchesSavedCityLocation = (c: SavedCityIdentity, l: LocationIdentity): boolean => {
+  const set = new Set(collectLocationAliases(l));
+  return collectSavedCityAliases(c).some((a) => set.has(a));
 };
 
-export const getSavedCityKey = (
-  city: Pick<SavedCity, "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude">
-): string =>
-  collectSavedCityAliases(city)[0] || `${city.province}::${city.city}`;
-
-export const getLocationRecordKey = (
-  location: Pick<LocationRecord, "id" | "province" | "name" | "latitude" | "longitude" | "adcode">
-): string =>
-  collectLocationAliases(location)[0] || `coords:${location.latitude},${location.longitude}`;
-
-export const isSameSavedCity = (
-  left: Pick<SavedCity, "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude">,
-  right: Pick<SavedCity, "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude">
-): boolean => {
-  const rightAliases = new Set(collectSavedCityAliases(right));
-  return collectSavedCityAliases(left).some((alias) => rightAliases.has(alias));
-};
-
-export const matchesSavedCityLocation = (
-  city: Pick<SavedCity, "id" | "province" | "city" | "locationId" | "adcode" | "latitude" | "longitude">,
-  location: Pick<LocationRecord, "id" | "province" | "name" | "latitude" | "longitude" | "adcode">
-): boolean => {
-  const locationAliases = new Set(collectLocationAliases(location));
-  return collectSavedCityAliases(city).some((alias) => locationAliases.has(alias));
-};
-
-export const mergeSavedCityRecords = (existing: SavedCity, incoming: SavedCity): SavedCity => ({
-  id: normalizeValue(existing.id) || incoming.id,
-  province: normalizeValue(existing.province) || incoming.province,
-  city: normalizeValue(existing.city) || incoming.city,
-  adcode: normalizeValue(existing.adcode) || incoming.adcode,
-  locationId: normalizeValue(existing.locationId) || incoming.locationId,
-  latitude: normalizeValue(existing.latitude) || incoming.latitude,
-  longitude: normalizeValue(existing.longitude) || incoming.longitude,
-  timezone: normalizeValue(existing.timezone) || incoming.timezone,
-  country: normalizeValue(existing.country) || incoming.country,
-  countryCode: normalizeValue(existing.countryCode) || incoming.countryCode,
+export const mergeSavedCityRecords = (a: SavedCity, b: SavedCity): SavedCity => ({
+  id: pickLexMin(a.id, b.id) ?? "",
+  ...pickAtomicNamePair(a, b),
+  adcode: pickLexMin(a.adcode, b.adcode),
+  locationId: pickLexMin(a.locationId, b.locationId),
+  ...pickAtomicCoords(a, b),
+  timezone: pickLexMin(a.timezone, b.timezone),
+  country: pickLexMin(a.country, b.country),
+  countryCode: pickLexMin(a.countryCode, b.countryCode),
 });
 
-export const toSavedCityRecord = (location: LocationRecord, existingId?: string): SavedCity => ({
-  id: existingId || location.id,
-  province: location.province || location.name,
-  city: location.name,
-  adcode: location.adcode,
-  locationId: location.id,
-  latitude: location.latitude,
-  longitude: location.longitude,
-  timezone: location.timezone,
-  country: location.country,
-  countryCode: location.countryCode,
+class DisjointSet {
+  private readonly parent: number[];
+  private readonly rank: number[];
+  constructor(n: number) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array<number>(n).fill(0);
+  }
+  find(x: number): number {
+    let r = x;
+    while (this.parent[r] !== r) r = this.parent[r]!;
+    for (let c = x; this.parent[c] !== r;) {
+      const next = this.parent[c]!;
+      this.parent[c] = r;
+      c = next;
+    }
+    return r;
+  }
+  union(a: number, b: number): void {
+    const ra = this.find(a);
+    const rb = this.find(b);
+    if (ra === rb) return;
+    if (this.rank[ra]! < this.rank[rb]!) this.parent[ra] = rb;
+    else {
+      this.parent[rb] = ra;
+      if (this.rank[ra] === this.rank[rb]) this.rank[ra]! += 1;
+    }
+  }
+}
+
+const buildAliasUnionFind = (cities: SavedCity[]): DisjointSet => {
+  const uf = new DisjointSet(cities.length);
+  const owner = new Map<string, number>();
+  cities.forEach((city, i) => {
+    for (const alias of collectSavedCityAliases(city)) {
+      const prev = owner.get(alias);
+      if (prev === undefined) owner.set(alias, i);
+      else uf.union(prev, i);
+    }
+  });
+  return uf;
+};
+
+export const areEquivalentInBatch = (cities: SavedCity[], a: number, b: number): boolean =>
+  a >= 0 && b >= 0 && a < cities.length && b < cities.length
+    ? buildAliasUnionFind(cities).find(a) === buildAliasUnionFind(cities).find(b)
+    : false;
+
+const compareMergedOrder = (a: SavedCity, b: SavedCity): number => {
+  const ak = a.locationId || a.adcode || getSavedCityKey(a);
+  const bk = b.locationId || b.adcode || getSavedCityKey(b);
+  if (ak !== bk) return ak < bk ? -1 : 1;
+  const lk = getSavedCityKey(a);
+  const rk = getSavedCityKey(b);
+  return lk < rk ? -1 : lk > rk ? 1 : 0;
+};
+
+export const dedupeSavedCities = (cities: SavedCity[]): SavedCity[] => {
+  if (!cities.length) return [];
+  const uf = buildAliasUnionFind(cities);
+  const groups = new Map<number, SavedCity>();
+  cities.forEach((c, i) => {
+    const root = uf.find(i);
+    const prev = groups.get(root);
+    groups.set(root, prev ? mergeSavedCityRecords(prev, c) : mergeSavedCityRecords(c, c));
+  });
+  return Array.from(groups.values()).sort(compareMergedOrder);
+};
+
+export const toSavedCityRecord = (loc: LocationRecord, existingId?: string): SavedCity => ({
+  id: existingId || loc.id,
+  province: loc.province || loc.name,
+  city: loc.name,
+  adcode: loc.adcode,
+  locationId: loc.id,
+  latitude: loc.latitude,
+  longitude: loc.longitude,
+  timezone: loc.timezone,
+  country: loc.country,
+  countryCode: loc.countryCode,
 });

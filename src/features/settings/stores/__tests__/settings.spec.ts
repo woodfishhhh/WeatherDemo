@@ -26,7 +26,9 @@ describe("useSettingsStore", () => {
 
     store.updateSettings({ timezonePolicy: "device" });
 
-    expect(JSON.parse(window.localStorage.getItem("weather-platform-settings") || "{}")).toMatchObject({
+    expect(
+      JSON.parse(window.localStorage.getItem("weather-platform-settings") || "{}")
+    ).toMatchObject({
       temperatureUnit: "fahrenheit",
       reducedMotion: true,
       workspaceDefaultGroup: "recent",

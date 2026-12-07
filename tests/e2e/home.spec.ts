@@ -105,35 +105,42 @@ const installHomeWorkspaceMocks = async (
   const nextSavedCitiesEnvelope = options.savedCities ?? savedCitiesEnvelope;
   const nextWorkspaceState = options.workspace ?? workspaceState;
 
-  await page.addInitScript(({ savedCitiesPayload, workspacePayload }) => {
-    window.localStorage.setItem("savedCities", JSON.stringify(savedCitiesPayload));
-    window.localStorage.setItem("weather-workspace-state", JSON.stringify(workspacePayload));
-  }, {
-    savedCitiesPayload: nextSavedCitiesEnvelope,
-    workspacePayload: nextWorkspaceState,
-  });
+  await page.addInitScript(
+    ({ savedCitiesPayload, workspacePayload }) => {
+      window.localStorage.setItem("savedCities", JSON.stringify(savedCitiesPayload));
+      window.localStorage.setItem("weather-workspace-state", JSON.stringify(workspacePayload));
+    },
+    {
+      savedCitiesPayload: nextSavedCitiesEnvelope,
+      workspacePayload: nextWorkspaceState,
+    }
+  );
 
   await page.route("**/geo/v2/city/lookup**", async (route) => {
     const url = new URL(route.request().url());
     const location = url.searchParams.get("location") ?? "101010100";
-    const savedCity = nextSavedCitiesEnvelope.cities.find((city) => city.locationId === location) ?? nextSavedCitiesEnvelope.cities[0];
+    const savedCity =
+      nextSavedCitiesEnvelope.cities.find((city) => city.locationId === location) ??
+      nextSavedCitiesEnvelope.cities[0];
 
     await route.fulfill({
       json: {
         code: "200",
-        location: savedCity ? [
-          {
-            id: savedCity.locationId,
-            name: savedCity.city,
-            adm1: savedCity.province,
-            adm2: savedCity.city,
-            country: savedCity.country,
-            countryCode: savedCity.countryCode,
-            lat: savedCity.latitude,
-            lon: savedCity.longitude,
-            adcode: savedCity.adcode,
-          },
-        ] : [],
+        location: savedCity
+          ? [
+              {
+                id: savedCity.locationId,
+                name: savedCity.city,
+                adm1: savedCity.province,
+                adm2: savedCity.city,
+                country: savedCity.country,
+                countryCode: savedCity.countryCode,
+                lat: savedCity.latitude,
+                lon: savedCity.longitude,
+                adcode: savedCity.adcode,
+              },
+            ]
+          : [],
       },
     });
   });
@@ -386,7 +393,9 @@ const installCityJourneyMocks = async (page: Page) => {
 };
 
 test.describe("home", () => {
-  test("mobile viewport keeps the home route readable without horizontal overflow", async ({ page }) => {
+  test("mobile viewport keeps the home route readable without horizontal overflow", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installHomeWorkspaceMocks(page);
 
@@ -396,13 +405,14 @@ test.describe("home", () => {
     await expect(page.getByTestId("saved-locations-section")).toBeVisible();
     await expect(page.getByTestId("workspace-shortcuts")).toBeVisible();
     await expect(
-      page.getByTestId("saved-locations-section")
+      page
+        .getByTestId("saved-locations-section")
         .getByRole("button", { name: "Remove location" })
         .first()
     ).toBeVisible();
-    await expect.poll(() =>
-      page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    ).toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
   });
 
   test("typing rapidly only shows the latest suggestion set", async ({ page }) => {
@@ -508,19 +518,26 @@ test.describe("home", () => {
     await page.getByRole("button", { name: "Use current location / 使用当前位置" }).click();
 
     await expect(page.getByText("Location permission was denied.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Use current location / 使用当前位置" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Use current location / 使用当前位置" })
+    ).toBeVisible();
     await expect(page.getByTestId("workspace-shortcuts")).toBeVisible();
     await expect(page.getByTestId("saved-locations-section")).toBeVisible();
   });
 
-  test("opening a saved search result carries workspace continuity into city detail", async ({ page }) => {
-    await page.addInitScript(({ nextSavedCitiesEnvelope, nextWorkspaceState }) => {
-      window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
-      window.localStorage.setItem("weather-workspace-state", JSON.stringify(nextWorkspaceState));
-    }, {
-      nextSavedCitiesEnvelope: savedCitiesEnvelope,
-      nextWorkspaceState: workspaceState,
-    });
+  test("opening a saved search result carries workspace continuity into city detail", async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ nextSavedCitiesEnvelope, nextWorkspaceState }) => {
+        window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
+        window.localStorage.setItem("weather-workspace-state", JSON.stringify(nextWorkspaceState));
+      },
+      {
+        nextSavedCitiesEnvelope: savedCitiesEnvelope,
+        nextWorkspaceState: workspaceState,
+      }
+    );
     await installCityJourneyMocks(page);
 
     await page.goto("/");
@@ -538,26 +555,34 @@ test.describe("home", () => {
     await expect(page.getByTestId("open-workspace-button")).toBeEnabled();
   });
 
-  test("opening a saved location card preserves home continuity into city detail", async ({ page }) => {
-    await page.addInitScript(({ nextSavedCitiesEnvelope, nextWorkspaceState }) => {
-      window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
-      window.localStorage.setItem("weather-workspace-state", JSON.stringify(nextWorkspaceState));
-    }, {
-      nextSavedCitiesEnvelope: savedCitiesEnvelope,
-      nextWorkspaceState: workspaceState,
-    });
+  test("opening a saved location card preserves home continuity into city detail", async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ nextSavedCitiesEnvelope, nextWorkspaceState }) => {
+        window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
+        window.localStorage.setItem("weather-workspace-state", JSON.stringify(nextWorkspaceState));
+      },
+      {
+        nextSavedCitiesEnvelope: savedCitiesEnvelope,
+        nextWorkspaceState: workspaceState,
+      }
+    );
 
     await installCityJourneyMocks(page);
     await page.goto("/");
 
     await expect(page.getByTestId("saved-locations-section")).toContainText("北京");
-    await page.getByTestId("saved-locations-section")
+    await page
+      .getByTestId("saved-locations-section")
       .getByTestId("city-card")
       .filter({ hasText: "北京" })
       .first()
       .click();
 
-    await expect.poll(() => decodeURIComponent(new URL(page.url()).pathname)).toBe("/weather/北京市/北京");
+    await expect
+      .poll(() => decodeURIComponent(new URL(page.url()).pathname))
+      .toBe("/weather/北京市/北京");
     await expect(page).toHaveURL(/id=beijing/);
     await expect(page).toHaveURL(/qid=101010100/);
     await expect(page).toHaveURL(/group=all/);
@@ -565,7 +590,9 @@ test.describe("home", () => {
     await expect(page.getByTestId("open-workspace-button")).toBeEnabled();
   });
 
-  test("home intelligence surfaces highlight the highest-risk saved city and relaunch the compare preset", async ({ page }) => {
+  test("home intelligence surfaces highlight the highest-risk saved city and relaunch the compare preset", async ({
+    page,
+  }) => {
     await installHomeWorkspaceMocks(page);
 
     await page.goto("/");
@@ -605,12 +632,17 @@ test.describe("home", () => {
     await expect(page.getByTestId("home-intelligence-fallback")).toBeVisible();
   });
 
-  test("saved-location hydration keeps weather summary requests bounded per render", async ({ page }) => {
+  test("saved-location hydration keeps weather summary requests bounded per render", async ({
+    page,
+  }) => {
     let weatherRequestCount = 0;
 
-    await page.addInitScript(({ nextSavedCitiesEnvelope }) => {
-      window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
-    }, { nextSavedCitiesEnvelope: savedCitiesEnvelope });
+    await page.addInitScript(
+      ({ nextSavedCitiesEnvelope }) => {
+        window.localStorage.setItem("savedCities", JSON.stringify(nextSavedCitiesEnvelope));
+      },
+      { nextSavedCitiesEnvelope: savedCitiesEnvelope }
+    );
 
     await page.route("**/v7/weather/now**", async (route) => {
       weatherRequestCount += 1;

@@ -1,6 +1,12 @@
 <template>
   <div class="flex-1 flex flex-col gap-0">
-    <CityCard v-for="city in savedData" :key="city.id" :city="city" @click="emit('open-city', city)" @delete="handleDelete" />
+    <CityCard
+      v-for="city in savedData"
+      :key="city.id"
+      :city="city"
+      @click="emit('open-city', city)"
+      @delete="handleDelete"
+    />
 
     <div v-if="savedData.length === 0" class="mt-10 sm:mt-12">
       <BilingualStack
@@ -15,41 +21,41 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, watch } from 'vue';
-  import { storeToRefs } from 'pinia';
-  import BilingualStack from './BilingualStack.vue';
-  import CityCard from './CityCard.vue';
-  import { useLocationsStore } from '@/features/locations/stores/locations';
-  import type { SavedCity } from '@/features/locations/services/persistence';
-  import { useWeatherStore } from '@/features/weather/stores/weather';
+import { computed, onMounted, watch } from "vue";
+import { storeToRefs } from "pinia";
+import BilingualStack from "./BilingualStack.vue";
+import CityCard from "./CityCard.vue";
+import { useLocationsStore } from "@/features/locations/stores/locations";
+import type { SavedCity } from "@/features/locations/services/persistence";
+import { useWeatherStore } from "@/features/weather/stores/weather";
 
-  const locationsStore = useLocationsStore();
-  const weatherStore = useWeatherStore();
-  const { savedCities } = storeToRefs(locationsStore);
-  const emit = defineEmits<{
-    (event: 'open-city', city: SavedCity): void;
-  }>();
+const locationsStore = useLocationsStore();
+const weatherStore = useWeatherStore();
+const { savedCities } = storeToRefs(locationsStore);
+const emit = defineEmits<{
+  (event: "open-city", city: SavedCity): void;
+}>();
 
-  const savedData = computed(() =>
-    savedCities.value.map((city) => ({
-      ...city,
-      weather: weatherStore.getSavedCitySummary(city),
-    }))
-  );
+const savedData = computed(() =>
+  savedCities.value.map((city) => ({
+    ...city,
+    weather: weatherStore.getSavedCitySummary(city),
+  }))
+);
 
-  onMounted(() => {
-    void locationsStore.loadSavedCities();
-  });
+onMounted(() => {
+  void locationsStore.loadSavedCities();
+});
 
-  watch(
-    savedCities,
-    (cities) => {
-      void weatherStore.hydrateSavedCitySummaries(cities);
-    },
-    { immediate: true }
-  );
+watch(
+  savedCities,
+  (cities) => {
+    void weatherStore.hydrateSavedCitySummaries(cities);
+  },
+  { immediate: true }
+);
 
-  const handleDelete = (id: string) => {
-    void locationsStore.removeSavedCityById(id);
-  };
+const handleDelete = (id: string) => {
+  void locationsStore.removeSavedCityById(id);
+};
 </script>

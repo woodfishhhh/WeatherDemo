@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { docMock, getDocMock, hasFirebaseConfigMock, serverTimestampMock, setDocMock } = vi.hoisted(() => ({
-  docMock: vi.fn(() => "cities-doc-ref"),
-  getDocMock: vi.fn(),
-  hasFirebaseConfigMock: vi.fn(() => true),
-  setDocMock: vi.fn(),
-  serverTimestampMock: vi.fn(() => "SERVER_TIMESTAMP"),
-}));
+const { docMock, getDocMock, hasFirebaseConfigMock, serverTimestampMock, setDocMock } = vi.hoisted(
+  () => ({
+    docMock: vi.fn(() => "cities-doc-ref"),
+    getDocMock: vi.fn(),
+    hasFirebaseConfigMock: vi.fn(() => true),
+    setDocMock: vi.fn(),
+    serverTimestampMock: vi.fn(() => "SERVER_TIMESTAMP"),
+  })
+);
 
 vi.mock("@/firebase", () => ({
-  db: {},
+  getFirestoreDb: vi.fn(async () => ({})),
   hasFirebaseConfig: hasFirebaseConfigMock,
 }));
 
@@ -20,7 +22,10 @@ vi.mock("firebase/firestore", () => ({
   serverTimestamp: serverTimestampMock,
 }));
 
-import { loadSavedCitiesWithSync, saveSavedCities } from "@/features/locations/services/persistence";
+import {
+  loadSavedCitiesWithSync,
+  saveSavedCities,
+} from "@/features/locations/services/persistence";
 
 describe("saved city sync fallback", () => {
   beforeEach(() => {

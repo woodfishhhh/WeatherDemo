@@ -116,7 +116,9 @@ const installWorkspaceMocks = async (page: Page) => {
   await page.route("**/geo/v2/city/lookup**", async (route) => {
     const url = new URL(route.request().url());
     const location = url.searchParams.get("location") ?? "101010100";
-    const savedCity = savedCitiesEnvelope.cities.find((city) => city.locationId === location) ?? savedCitiesEnvelope.cities[0];
+    const savedCity =
+      savedCitiesEnvelope.cities.find((city) => city.locationId === location) ??
+      savedCitiesEnvelope.cities[0];
 
     await route.fulfill({
       json: {
@@ -281,7 +283,9 @@ test("workspace dashboard renders grouped multi-city monitoring", async ({ page 
   await expect(page.getByTestId("compare-panel")).toContainText("上海");
 });
 
-test("workspace route remains readable on a mobile viewport without horizontal overflow", async ({ page }) => {
+test("workspace route remains readable on a mobile viewport without horizontal overflow", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installWorkspaceMocks(page);
   await gotoRoute(page, "/workspace?group=all&compare=101010100,101020100");
@@ -289,9 +293,9 @@ test("workspace route remains readable on a mobile viewport without horizontal o
   await expect(page.getByTestId("workspace-heading")).toBeVisible();
   await expect(page.getByTestId("workspace-groups")).toBeVisible();
   await expect(page.getByTestId("compare-panel")).toBeVisible();
-  await expect.poll(() =>
-    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-  ).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
 });
 
 test("workspace filters round-trip through the URL query string", async ({ page }) => {
@@ -309,7 +313,9 @@ test("workspace filters round-trip through the URL query string", async ({ page 
   await expect(page.getByTestId("workspace-city-card")).toHaveCount(2);
 });
 
-test("opening a workspace card keeps the active group and compare query on city detail", async ({ page }) => {
+test("opening a workspace card keeps the active group and compare query on city detail", async ({
+  page,
+}) => {
   await installWorkspaceMocks(page);
   await gotoRoute(page, "/workspace?group=favorites&compare=101010100,101020100");
 
@@ -322,17 +328,27 @@ test("opening a workspace card keeps the active group and compare query on city 
   await expect(page.getByTestId("open-workspace-button")).toBeEnabled();
 });
 
-test("workspace insights render rankings, deltas, and a persisted compare preset", async ({ page }) => {
+test("workspace insights render rankings, deltas, and a persisted compare preset", async ({
+  page,
+}) => {
   await installWorkspaceMocks(page);
   await gotoRoute(page, "/workspace?group=all&compare=101010100,101020100,101280101");
 
   await expect(page.getByTestId("workspace-compare-preset")).toContainText("北京");
   await expect(page.getByTestId("workspace-compare-preset")).toContainText("广州");
   await expect(page.getByTestId("workspace-ranking-card")).toHaveCount(4);
-  await expect(page.getByTestId("workspace-ranking-card").filter({ hasText: "Warmest City" })).toContainText("广州");
-  await expect(page.getByTestId("workspace-ranking-card").filter({ hasText: "Highest Humidity" })).toContainText("广州");
-  await expect(page.getByTestId("workspace-ranking-card").filter({ hasText: "Windiest City" })).toContainText("上海");
-  await expect(page.getByTestId("workspace-ranking-card").filter({ hasText: "Highest Precipitation Risk" })).toContainText("广州");
+  await expect(
+    page.getByTestId("workspace-ranking-card").filter({ hasText: "Warmest City" })
+  ).toContainText("广州");
+  await expect(
+    page.getByTestId("workspace-ranking-card").filter({ hasText: "Highest Humidity" })
+  ).toContainText("广州");
+  await expect(
+    page.getByTestId("workspace-ranking-card").filter({ hasText: "Windiest City" })
+  ).toContainText("上海");
+  await expect(
+    page.getByTestId("workspace-ranking-card").filter({ hasText: "Highest Precipitation Risk" })
+  ).toContainText("广州");
   await expect(page.getByTestId("workspace-delta-card")).toHaveCount(4);
   await expect(page.getByTestId("workspace-trend-insight")).toHaveCount(2);
 
